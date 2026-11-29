@@ -12,6 +12,7 @@ pub mod inhibit;
 mod log_cache;
 pub mod models;
 pub mod network;
+pub mod paths;
 pub mod space;
 pub mod util;
 pub mod validation;

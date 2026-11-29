@@ -694,8 +694,27 @@ pub fn classify_message(message: &str) -> Option<&'static str> {
     if lower.contains("timed out") || lower.contains("timeout") {
         return Some("timeout");
     }
+    if lower.contains("cancelled") || lower.contains("canceled") {
+        return Some("cancelled");
+    }
     if lower.contains("unable to lock database") || lower.contains("database is locked") {
         return Some("database_locked");
+    }
+    if lower.contains("permission denied") || lower.contains("forbidden") {
+        return Some("permission_denied");
+    }
+    if lower.contains("invalid aur package name")
+        || lower.contains("package name cannot be empty")
+        || lower.contains("package name contains invalid")
+        || lower.contains("package name too long")
+    {
+        return Some("validation_error");
+    }
+    if lower.contains("target not found") || lower.contains("no supported aur helper") {
+        return Some("not_found");
+    }
+    if lower.contains("failed with exit code") || lower.contains("transaction failed") {
+        return Some("transaction_failed");
     }
     if NETWORK_ERROR_KEYWORDS.iter().any(|kw| lower.contains(kw)) {
         return Some("network_error");

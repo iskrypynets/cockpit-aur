@@ -589,7 +589,7 @@ fn main() {
                 timeout,
             )
         }
-        "aur-upgrade" => {
+        "aur-upgrade" => (|| -> anyhow::Result<()> {
             let helper = arg_opt(&args, 2).filter(|s| !s.is_empty());
             let timeout = args
                 .get(3)
@@ -604,12 +604,15 @@ fn main() {
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            for pkg in &packages {
+                cockpit_aur_backend::validation::validate_package_name(pkg)?;
+            }
             cockpit_aur_backend::aur::run_aur_operation(
                 cockpit_aur_backend::aur::AurOperation::Upgrade(&packages),
                 helper.as_deref(),
                 timeout,
             )
-        }
+        })(),
         "aur-resolve-graph" => (|| -> anyhow::Result<()> {
             let packages = args
                 .get(2)
@@ -620,6 +623,9 @@ fn main() {
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            for pkg in &packages {
+                cockpit_aur_backend::validation::validate_package_name(pkg)?;
+            }
             let handle = cockpit_aur_backend::alpm::get_handle()?;
             let resolved = cockpit_aur_backend::aur::resolve_aur_build_order(&handle, &packages)?;
             let total = resolved.len();

@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.6.0] - 2026-11-29
+
+### Security
+- **Isolate AUR runtime files to XDG user runtime directory** (`backend/src/paths.rs`):
+  - Created centralized `paths` module with `runtime_dir()` prioritizing `/run/user/<uid>/cockpit-aur` → `$XDG_RUNTIME_DIR/cockpit-aur` → `/tmp/cockpit-aur-<uid>`.
+  - All operation, log, exit-code, RPC cache, and history files now use user-scoped paths, eliminating cross-user file collisions.
+  - `ensure_secure_dir()` creates directories with mode `0700` and chowns when running as root.
+- **Target process group on cancel/timeout** (`backend/src/aur/runner.rs`):
+  - Replaced global `pkill -TERM -x yay/makepkg` with `terminate_process_group()` using `libc::kill(-pgid, SIGTERM)` with 800 ms grace period then `SIGKILL`.
+  - Prevents orphaned build processes from lingering after cancellation.
+- **Validate package names in `aur-upgrade` and `aur-resolve-graph`** (`backend/src/main.rs`, `backend/src/aur/runner.rs`):
+  - Every element in the comma-separated package list is now validated with `validate_package_name()` before being passed to the AUR helper.
+  - Closes potential shell injection vector via unvalidated upgrade package list.
+
+### Added
+- **Targeted AUR package upgrades** (`backend/src/aur/runner.rs`):
+  - `AurOperation::Upgrade` with a non-empty package list now runs `yay -S pkg1 pkg2 --noconfirm` / `paru -S pkg1 pkg2 --noconfirm --skipreview` instead of a full `-Sua`.
+  - Extracted `build_helper_args()` function with 5 unit tests covering all upgrade variants.
+- **Extended error classification** (`backend/src/util.rs`):
+  - `classify_message()` now recognizes `cancelled`, `permission denied`, invalid package names, `target not found`, and `transaction failed` patterns, returning structured error codes for better frontend error handling.
+- **Path constants deduplicated** (`backend/src/paths.rs`):
+  - Single source of truth for all runtime, cache, and log paths. Legacy `/tmp/cockpit-aur-*` constants retained for migration compatibility.
+
+### Fixed
+- **Terminal settings persistence** (`src/components/PKGBUILDModal.tsx`):
+  - Replaced raw `<pre>` element with `<LogViewer showLineNumbers />` using GitHub Dark theme, ANSI coloring, copy/download, and line number gutter.
+- **LogViewer line numbers** (`src/components/LogViewer.tsx`):
+  - Added `showLineNumbers?: boolean` prop rendering a 2.75rem gutter in `#484f58` color.
+- **Config Diff and PKGBUILD viewers modernized** (`src/components/ConfigReconciliationModal.tsx`):
+  - Upgraded to GitHub Dark code style (`#0d1117` background, `#e6edf3` foreground) with colored diff highlights (`#ff7b72` removed / `#7ee787` added).
+
 ## [0.5.11] - 2026-11-23
 
 ### Fixed

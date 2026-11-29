@@ -7,8 +7,6 @@ use std::path::{Path, PathBuf};
 const MAX_HISTORY_ENTRIES: usize = 100;
 const MAX_LOG_FILES: usize = 30;
 const TS_FMT: &str = "%Y-%m-%dT%H:%M:%S%z";
-const OPERATION_FILE: &str = "/tmp/cockpit-aur-operation.json";
-const LOG_FILE: &str = "/tmp/cockpit-aur-upgrade.log";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct AurHistoryEntry {
@@ -47,20 +45,12 @@ pub struct AurHistoryLogResponse {
     pub log: String,
 }
 
-fn base_dir() -> PathBuf {
-    if let Ok(home) = std::env::var("HOME") {
-        PathBuf::from(home).join(".cache/cockpit-aur")
-    } else {
-        PathBuf::from("/tmp/cockpit-aur")
-    }
-}
-
 fn history_file_path() -> PathBuf {
-    base_dir().join("history.json")
+    crate::paths::history_file()
 }
 
 fn logs_dir_path() -> PathBuf {
-    base_dir().join("logs")
+    crate::paths::history_logs_dir()
 }
 
 fn load_history_data() -> AurHistoryData {
@@ -139,8 +129,13 @@ pub fn record_aur_operation(
     let _ = fs::create_dir_all(&logs_dir);
     let log_dest = logs_dir.join(format!("{id}.log"));
     let mut has_log = false;
-    if Path::new(LOG_FILE).exists() {
-        if fs::copy(LOG_FILE, &log_dest).is_ok() {
+    let current_log = crate::paths::log_file();
+    if current_log.exists() {
+        if fs::copy(&current_log, &log_dest).is_ok() {
+            has_log = true;
+        }
+    } else if Path::new(crate::paths::LEGACY_LOG_FILE).exists() {
+        if fs::copy(crate::paths::LEGACY_LOG_FILE, &log_dest).is_ok() {
             has_log = true;
         }
     } else if log_dest.exists() {
@@ -178,9 +173,11 @@ pub fn record_aur_operation(
     let _ = save_history_data(&data);
 }
 
-/// Ingest current or recent `/tmp/cockpit-aur-operation.json` if not already archived.
+/// Ingest current or recent operation status if not already archived.
 fn ingest_recent_operation(data: &mut AurHistoryData) {
-    if let Ok(content) = fs::read_to_string(OPERATION_FILE) {
+    let content = fs::read_to_string(crate::paths::operation_file())
+        .or_else(|_| fs::read_to_string(crate::paths::LEGACY_OPERATION_FILE));
+    if let Ok(content) = content {
         if let Ok(status) = serde_json::from_str::<super::runner::AurOperationStatus>(&content) {
             if status.status != "running" && status.status != "idle" {
                 let id = format!("aur-{}", status.started_at);
@@ -253,11 +250,15 @@ pub fn get_aur_history_log(id: &str) -> Result<()> {
     let content = if log_file.exists() {
         fs::read_to_string(&log_file).unwrap_or_default()
     } else {
-        // Fall back to current /tmp log if ID matches current operation
-        if let Ok(op_str) = fs::read_to_string(OPERATION_FILE) {
+        // Fall back to current log if ID matches current operation
+        let op_content = fs::read_to_string(crate::paths::operation_file())
+            .or_else(|_| fs::read_to_string(crate::paths::LEGACY_OPERATION_FILE));
+        if let Ok(op_str) = op_content {
             if let Ok(op) = serde_json::from_str::<super::runner::AurOperationStatus>(&op_str) {
                 if format!("aur-{}", op.started_at) == id {
-                    fs::read_to_string(LOG_FILE).unwrap_or_default()
+                    fs::read_to_string(crate::paths::log_file())
+                        .or_else(|_| fs::read_to_string(crate::paths::LEGACY_LOG_FILE))
+                        .unwrap_or_default()
                 } else {
                     String::new()
                 }

@@ -12,10 +12,6 @@ use crate::models::StreamEvent;
 use crate::util::{emit_event, is_explicit_cancel, setup_signal_handler, spawn_cancel_listener};
 use crate::validation::validate_package_name;
 
-const OPERATION_FILE: &str = "/tmp/cockpit-aur-operation.json";
-const LOG_FILE: &str = "/tmp/cockpit-aur-upgrade.log";
-const EXIT_CODE_FILE: &str = "/tmp/cockpit-aur-upgrade.exit";
-
 #[derive(Serialize, Deserialize, Clone)]
 pub struct AurOperationStatus {
     pub status: String, // "idle", "running", "completed", "failed", "cancelled", "interrupted"
@@ -61,7 +57,8 @@ fn write_operation_status(
         exit_code,
         error: error.map(|s| s.to_string()),
     };
-    let _ = crate::util::write_json_atomic(std::path::Path::new(OPERATION_FILE), &op_status);
+    let op_file = crate::paths::operation_file();
+    let _ = crate::util::write_json_atomic(&op_file, &op_status);
     if status != "running" && status != "idle" {
         super::history::record_aur_operation(
             status,
@@ -77,10 +74,15 @@ fn write_operation_status(
 }
 
 pub fn get_operation_status() -> Result<()> {
-    if let Ok(content) = std::fs::read_to_string(OPERATION_FILE) {
+    let op_path = crate::paths::operation_file();
+    let content = std::fs::read_to_string(&op_path)
+        .or_else(|_| std::fs::read_to_string(crate::paths::LEGACY_OPERATION_FILE));
+    if let Ok(content) = content {
         if let Ok(mut status) = serde_json::from_str::<AurOperationStatus>(&content) {
             // Check if the exit code file exists
-            if let Ok(exit_str) = std::fs::read_to_string(EXIT_CODE_FILE) {
+            let exit_str = std::fs::read_to_string(crate::paths::exit_code_file())
+                .or_else(|_| std::fs::read_to_string(crate::paths::LEGACY_EXIT_CODE_FILE));
+            if let Ok(exit_str) = exit_str {
                 if let Ok(code) = exit_str.trim().parse::<i32>() {
                     if code == 0 {
                         status.status = "completed".to_string();
@@ -92,10 +94,7 @@ pub fn get_operation_status() -> Result<()> {
                         status.error = Some(format!("AUR operation failed with exit code {code}"));
                     }
                     status.updated_at = current_timestamp();
-                    let _ = crate::util::write_json_atomic(
-                        std::path::Path::new(OPERATION_FILE),
-                        &status,
-                    );
+                    let _ = crate::util::write_json_atomic(&op_path, &status);
                     return crate::util::emit_json(&status);
                 }
             }
@@ -110,10 +109,7 @@ pub fn get_operation_status() -> Result<()> {
                 if !pid_alive && !helper_alive {
                     status.status = "interrupted".to_string();
                     status.error = Some("Operation process terminated unexpectedly".to_string());
-                    let _ = crate::util::write_json_atomic(
-                        std::path::Path::new(OPERATION_FILE),
-                        &status,
-                    );
+                    let _ = crate::util::write_json_atomic(&op_path, &status);
                 }
             }
             return crate::util::emit_json(&status);
@@ -146,15 +142,41 @@ fn is_aur_helper_running() -> bool {
 }
 
 pub fn get_operation_log() -> Result<()> {
-    let content = std::fs::read_to_string(LOG_FILE).unwrap_or_default();
+    let content = std::fs::read_to_string(crate::paths::log_file())
+        .or_else(|_| std::fs::read_to_string(crate::paths::LEGACY_LOG_FILE))
+        .unwrap_or_default();
     crate::util::emit_json(&serde_json::json!({
         "log": content
     }))
 }
 
 fn append_to_log_file(line: &str) {
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(LOG_FILE) {
+    let log_file = crate::paths::log_file();
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&log_file) {
         let _ = writeln!(f, "{line}");
+    }
+}
+
+fn terminate_process_group(child: &mut std::process::Child) {
+    let pgid = child.id() as libc::pid_t;
+    // Send SIGTERM to the process group (negative PID)
+    unsafe {
+        libc::kill(-pgid, libc::SIGTERM);
+    }
+    let _ = child.kill();
+
+    // Give it a brief grace period to shut down cleanly
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(800) {
+        if let Ok(Some(_)) = child.try_wait() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    // Force terminate remaining children in the process group
+    unsafe {
+        libc::kill(-pgid, libc::SIGKILL);
     }
 }
 
@@ -174,9 +196,17 @@ pub fn run_aur_operation(
 
     crate::network::require_network()?;
 
-    if let AurOperation::Install(pkg_name) = op {
-        validate_package_name(pkg_name)
-            .with_context(|| format!("Invalid AUR package name: '{pkg_name}'"))?;
+    match &op {
+        AurOperation::Install(pkg_name) => {
+            validate_package_name(pkg_name)
+                .with_context(|| format!("Invalid AUR package name: '{pkg_name}'"))?;
+        }
+        AurOperation::Upgrade(pkgs) => {
+            for pkg_name in *pkgs {
+                validate_package_name(pkg_name)
+                    .with_context(|| format!("Invalid AUR package name: '{pkg_name}'"))?;
+            }
+        }
     }
 
     let is_root = unsafe { libc::geteuid() == 0 };
@@ -249,52 +279,7 @@ pub fn run_aur_operation(
             .map(|o| o.status.success())
             .unwrap_or(false);
 
-    let mut helper_cmd_args: Vec<String> = Vec::new();
-    helper_cmd_args.push(helper_path.to_string_lossy().to_string());
-
-    match (&helper_name[..], &op) {
-        ("yay", AurOperation::Install(pkg)) => {
-            helper_cmd_args.extend([
-                "-S".into(),
-                pkg.to_string(),
-                "--noconfirm".into(),
-                "--answerclean".into(),
-                "None".into(),
-                "--answerdiff".into(),
-                "None".into(),
-                "--answeredit".into(),
-                "None".into(),
-                "--answerupgrade".into(),
-                "None".into(),
-            ]);
-        }
-        ("yay", AurOperation::Upgrade(_)) => {
-            helper_cmd_args.extend([
-                "-Sua".into(),
-                "--noconfirm".into(),
-                "--answerclean".into(),
-                "None".into(),
-                "--answerdiff".into(),
-                "None".into(),
-                "--answeredit".into(),
-                "None".into(),
-                "--answerupgrade".into(),
-                "None".into(),
-            ]);
-        }
-        ("paru", AurOperation::Install(pkg)) => {
-            helper_cmd_args.extend([
-                "-S".into(),
-                pkg.to_string(),
-                "--noconfirm".into(),
-                "--skipreview".into(),
-            ]);
-        }
-        ("paru", AurOperation::Upgrade(_)) => {
-            helper_cmd_args.extend(["-Sua".into(), "--noconfirm".into(), "--skipreview".into()]);
-        }
-        _ => return Err(anyhow!("Unsupported AUR helper '{helper_name}'")),
-    }
+    let helper_cmd_args = build_helper_args(&helper_name, &helper_path.to_string_lossy(), &op)?;
 
     let (op_name, op_target, op_raw_packages) = match &op {
         AurOperation::Install(pkg) => ("install", Some(*pkg), vec![pkg.to_string()]),
@@ -308,9 +293,13 @@ pub fn run_aur_operation(
         op_raw_packages
     };
 
+    let log_file = crate::paths::log_file();
+    let exit_code_file = crate::paths::exit_code_file();
+
     // Reset previous exit code file and truncate previous log file
-    let _ = std::fs::remove_file(EXIT_CODE_FILE);
-    let _ = std::fs::write(LOG_FILE, "");
+    let _ = std::fs::remove_file(&exit_code_file);
+    let _ = std::fs::remove_file(crate::paths::LEGACY_EXIT_CODE_FILE);
+    let _ = std::fs::write(&log_file, "");
 
     append_to_log_file(&format!("[COCKPIT-AUR] {op_description}"));
 
@@ -318,8 +307,11 @@ pub fn run_aur_operation(
     // directly to LOG_FILE and writes the exit code to EXIT_CODE_FILE.
     // This provides 100% resilience against broken pipes (SIGPIPE) when Cockpit session
     // disconnects, and guarantees the exit code is saved to disk even if the parent dies!
-    let shell_script =
-        format!("\"$@\" > '{LOG_FILE}' 2>&1; ret=$?; echo $ret > '{EXIT_CODE_FILE}'; exit $ret");
+    let shell_script = format!(
+        "\"$@\" > '{}' 2>&1; ret=$?; echo $ret > '{}'; exit $ret",
+        log_file.display(),
+        exit_code_file.display()
+    );
 
     let mut cmd = if is_root {
         let user = match sudo_user.as_deref() {
@@ -391,12 +383,13 @@ pub fn run_aur_operation(
 
     let is_finished = Arc::new(AtomicBool::new(false));
     let is_finished_clone = Arc::clone(&is_finished);
+    let tail_log_path = log_file.clone();
 
     let tail_handle = std::thread::spawn(move || {
         use std::io::Read;
         let start_wait = Instant::now();
         let file = loop {
-            if let Ok(f) = std::fs::File::open(LOG_FILE) {
+            if let Ok(f) = std::fs::File::open(&tail_log_path) {
                 break Some(f);
             }
             if is_finished_clone.load(AtomicOrdering::SeqCst)
@@ -463,13 +456,7 @@ pub fn run_aur_operation(
         // Only kill the child if user explicitly clicked "Cancel" in the UI.
         // Stdin closing (e.g. session lock, tab disconnect) does NOT kill the ongoing upgrade!
         if is_explicit_cancel() {
-            let _ = child.kill();
-            let _ = std::process::Command::new("pkill")
-                .args(["-TERM", "-x", "makepkg"])
-                .status();
-            let _ = std::process::Command::new("pkill")
-                .args(["-TERM", "-x", "yay"])
-                .status();
+            terminate_process_group(&mut child);
             is_finished.store(true, AtomicOrdering::SeqCst);
             let _ = child.wait();
             let _ = tail_handle.join();
@@ -493,13 +480,7 @@ pub fn run_aur_operation(
         }
 
         if start_time.elapsed() > timeout_duration {
-            let _ = child.kill();
-            let _ = std::process::Command::new("pkill")
-                .args(["-TERM", "-x", "makepkg"])
-                .status();
-            let _ = std::process::Command::new("pkill")
-                .args(["-TERM", "-x", "yay"])
-                .status();
+            terminate_process_group(&mut child);
             is_finished.store(true, AtomicOrdering::SeqCst);
             let err_msg = format!(
                 "Operation timed out after {} seconds",
@@ -531,8 +512,9 @@ pub fn run_aur_operation(
                 is_finished.store(true, AtomicOrdering::SeqCst);
                 let _ = tail_handle.join();
 
-                // Check exit code from EXIT_CODE_FILE first, falling back to process status code
-                let exit_code = std::fs::read_to_string(EXIT_CODE_FILE)
+                // Check exit code from exit_code_file first, falling back to process status code
+                let exit_code = std::fs::read_to_string(&exit_code_file)
+                    .or_else(|_| std::fs::read_to_string(crate::paths::LEGACY_EXIT_CODE_FILE))
                     .ok()
                     .and_then(|s| s.trim().parse::<i32>().ok())
                     .unwrap_or_else(|| status.code().unwrap_or(-1));
@@ -600,5 +582,131 @@ pub fn run_aur_operation(
                 return Err(anyhow!("{err_msg}"));
             }
         }
+    }
+}
+
+pub(crate) fn build_helper_args(
+    helper: &str,
+    helper_path: &str,
+    op: &AurOperation,
+) -> Result<Vec<String>> {
+    let mut args = vec![helper_path.to_string()];
+    match (helper, op) {
+        ("yay", AurOperation::Install(pkg)) => {
+            args.extend([
+                "-S".into(),
+                pkg.to_string(),
+                "--noconfirm".into(),
+                "--answerclean".into(),
+                "None".into(),
+                "--answerdiff".into(),
+                "None".into(),
+                "--answeredit".into(),
+                "None".into(),
+                "--answerupgrade".into(),
+                "None".into(),
+            ]);
+        }
+        ("yay", AurOperation::Upgrade(pkgs)) if !pkgs.is_empty() => {
+            args.push("-S".into());
+            args.extend(pkgs.iter().cloned());
+            args.extend([
+                "--noconfirm".into(),
+                "--answerclean".into(),
+                "None".into(),
+                "--answerdiff".into(),
+                "None".into(),
+                "--answeredit".into(),
+                "None".into(),
+                "--answerupgrade".into(),
+                "None".into(),
+            ]);
+        }
+        ("yay", AurOperation::Upgrade(_)) => {
+            args.extend([
+                "-Sua".into(),
+                "--noconfirm".into(),
+                "--answerclean".into(),
+                "None".into(),
+                "--answerdiff".into(),
+                "None".into(),
+                "--answeredit".into(),
+                "None".into(),
+                "--answerupgrade".into(),
+                "None".into(),
+            ]);
+        }
+        ("paru", AurOperation::Install(pkg)) => {
+            args.extend([
+                "-S".into(),
+                pkg.to_string(),
+                "--noconfirm".into(),
+                "--skipreview".into(),
+            ]);
+        }
+        ("paru", AurOperation::Upgrade(pkgs)) if !pkgs.is_empty() => {
+            args.push("-S".into());
+            args.extend(pkgs.iter().cloned());
+            args.extend(["--noconfirm".into(), "--skipreview".into()]);
+        }
+        ("paru", AurOperation::Upgrade(_)) => {
+            args.extend(["-Sua".into(), "--noconfirm".into(), "--skipreview".into()]);
+        }
+        _ => return Err(anyhow!("Unsupported AUR helper '{helper}'")),
+    }
+    Ok(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_build_helper_args_yay_install() {
+        let op = AurOperation::Install("spotify");
+        let args = build_helper_args("yay", "/usr/bin/yay", &op).unwrap();
+        assert_eq!(args[0], "/usr/bin/yay");
+        assert_eq!(args[1], "-S");
+        assert_eq!(args[2], "spotify");
+        assert!(args.contains(&"--noconfirm".to_string()));
+    }
+
+    #[test]
+    fn test_build_helper_args_yay_full_upgrade() {
+        let op = AurOperation::Upgrade(&[]);
+        let args = build_helper_args("yay", "/usr/bin/yay", &op).unwrap();
+        assert_eq!(args[0], "/usr/bin/yay");
+        assert_eq!(args[1], "-Sua");
+        assert!(args.contains(&"--noconfirm".to_string()));
+    }
+
+    #[test]
+    fn test_build_helper_args_yay_targeted_upgrade() {
+        let pkgs = vec!["spotify".to_string(), "visual-studio-code-bin".to_string()];
+        let op = AurOperation::Upgrade(&pkgs);
+        let args = build_helper_args("yay", "/usr/bin/yay", &op).unwrap();
+        assert_eq!(args[0], "/usr/bin/yay");
+        assert_eq!(args[1], "-S");
+        assert_eq!(args[2], "spotify");
+        assert_eq!(args[3], "visual-studio-code-bin");
+        assert!(args.contains(&"--noconfirm".to_string()));
+    }
+
+    #[test]
+    fn test_build_helper_args_paru_targeted_upgrade() {
+        let pkgs = vec!["google-chrome".to_string()];
+        let op = AurOperation::Upgrade(&pkgs);
+        let args = build_helper_args("paru", "/usr/bin/paru", &op).unwrap();
+        assert_eq!(args[0], "/usr/bin/paru");
+        assert_eq!(args[1], "-S");
+        assert_eq!(args[2], "google-chrome");
+        assert!(args.contains(&"--skipreview".to_string()));
+    }
+
+    #[test]
+    fn test_build_helper_args_unsupported() {
+        let op = AurOperation::Upgrade(&[]);
+        let err = build_helper_args("trizen", "/usr/bin/trizen", &op).unwrap_err();
+        assert!(err.to_string().contains("Unsupported AUR helper"));
     }
 }

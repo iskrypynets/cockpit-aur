@@ -24,13 +24,7 @@ pub struct AurRpcCache {
 }
 
 fn cache_path() -> PathBuf {
-    if let Ok(home) = std::env::var("HOME") {
-        let dir = PathBuf::from(home).join(".cache/cockpit-aur");
-        let _ = fs::create_dir_all(&dir);
-        dir.join("rpc-cache.json")
-    } else {
-        PathBuf::from("/tmp/cockpit-aur-rpc-cache.json")
-    }
+    crate::paths::rpc_cache_file()
 }
 
 fn current_timestamp() -> u64 {
@@ -42,7 +36,9 @@ fn current_timestamp() -> u64 {
 
 fn load_cache() -> AurRpcCache {
     let path = cache_path();
-    if let Ok(data) = fs::read_to_string(&path) {
+    let data = fs::read_to_string(&path)
+        .or_else(|_| fs::read_to_string(crate::paths::LEGACY_RPC_CACHE_FILE));
+    if let Ok(data) = data {
         if let Ok(cache) = serde_json::from_str::<AurRpcCache>(&data) {
             return cache;
         }
@@ -58,8 +54,9 @@ fn save_cache(cache: &AurRpcCache) {
 pub fn clear_aur_cache() -> Result<()> {
     let path = cache_path();
     if path.exists() {
-        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(&path);
     }
+    let _ = fs::remove_file(crate::paths::LEGACY_RPC_CACHE_FILE);
     Ok(())
 }
 

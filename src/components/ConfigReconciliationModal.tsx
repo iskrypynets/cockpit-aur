@@ -33,14 +33,34 @@ const EMPTY_EDITOR = { path: "", text: "", baseline: "" };
 const BACKUP_LOCATION = "/etc/.cockpit-pacman-backups";
 
 const codeStyle: React.CSSProperties = {
-  overflow: "auto", maxHeight: "24rem", whiteSpace: "pre", padding: "0.75rem",
-  border: "1px solid var(--pf-t--global--border--color--default)",
+  overflow: "auto",
+  maxHeight: "24rem",
+  whiteSpace: "pre",
+  padding: "0.75rem 1rem",
+  border: "1px solid var(--pf-t--global--border--color--default, #30363d)",
+  borderRadius: "6px",
+  background: "#0d1117",
+  color: "#e6edf3",
+  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+  fontSize: "0.8125rem",
+  lineHeight: 1.5,
 };
 
-const DIFF_STYLE: Record<ConfigDiffLine["kind"], { prefix: string; color?: string }> = {
-  removed: { prefix: "−", color: "var(--pf-t--global--text--color--status--danger--default)" },
-  added: { prefix: "+", color: "var(--pf-t--global--text--color--status--success--default)" },
-  context: { prefix: " " },
+const DIFF_STYLE: Record<ConfigDiffLine["kind"], { prefix: string; color: string; background?: string }> = {
+  removed: {
+    prefix: "−",
+    color: "#ff7b72",
+    background: "rgba(248, 81, 73, 0.15)",
+  },
+  added: {
+    prefix: "+",
+    color: "#7ee787",
+    background: "rgba(46, 160, 67, 0.15)",
+  },
+  context: {
+    prefix: " ",
+    color: "#c9d1d9",
+  },
 };
 
 const crlfOnly = (text: string) => text.includes("\r\n") && !/(?<!\r)\n/.test(text);
@@ -286,7 +306,20 @@ export const ConfigReconciliationModal: React.FC<Props> = ({ files: initialFiles
             {view === "changes" && diff && (diff.lines.length === 0 ? <p>{diff.truncated ? "Too many lines changed to list here. Open Files to compare the complete contents." : "The files have identical contents."}</p> : <>
               <p>− Current configuration · + {sourceLabel.toLowerCase()}</p>
               <pre role="region" tabIndex={0} aria-label="Configuration changes" style={codeStyle}>
-                {diff.lines.map((line, i) => <span key={i} style={{ display: "block", color: DIFF_STYLE[line.kind].color }}>{DIFF_STYLE[line.kind].prefix} {line.text}</span>)}
+                {diff.lines.map((line, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      display: "block",
+                      color: DIFF_STYLE[line.kind].color,
+                      backgroundColor: DIFF_STYLE[line.kind].background,
+                      padding: "0.05rem 0.35rem",
+                      borderRadius: "2px",
+                    }}
+                  >
+                    {DIFF_STYLE[line.kind].prefix} {line.text}
+                  </span>
+                ))}
               </pre>
               {diff.truncated && <p>The diff is shortened. Open Files to compare the complete contents.</p>}
             </>)}

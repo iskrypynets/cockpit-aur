@@ -10,6 +10,7 @@ import {
   Spinner,
 } from "@patternfly/react-core";
 import { getAurPkgbuild } from "../api";
+import { LogViewer } from "./LogViewer";
 
 export interface PKGBUILDModalProps {
   isOpen: boolean;
@@ -93,22 +94,11 @@ export const PKGBUILDModal: React.FC<PKGBUILDModalProps> = ({
         )}
 
         {content && !loading && (
-          <pre
-            style={{
-              maxHeight: "450px",
-              overflowY: "auto",
-              backgroundColor: "#1e1e1e",
-              color: "#d4d4d4",
-              padding: "1rem",
-              borderRadius: "4px",
-              fontSize: "0.875rem",
-              fontFamily: "monospace",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-all",
-            }}
-          >
-            {content}
-          </pre>
+          <LogViewer
+            log={content}
+            showLineNumbers
+            aria-label={`PKGBUILD for ${packageName}`}
+          />
         )}
       </ModalBody>
       <ModalFooter>

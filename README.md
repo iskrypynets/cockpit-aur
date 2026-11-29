@@ -10,10 +10,15 @@ Repository: https://github.com/iskrypynets/cockpit-aur
 
 - **Full AUR & Helper Integration**:
   - Search packages across both official Arch Linux repositories (`core`, `extra`, `multilib`) and the AUR.
+  - **Topological Dependency Graph Resolution**: Full recursive AUR dependency resolution via ALPM database inspection and AUR RPC. Uses Kahn's algorithm to determine the exact build sequence, tracking compilation stages cleanly without progress jumps.
+  - Interactive dependency graph visualization with zoom, pan, and node inspection.
   - Review PKGBUILDs and install scripts with syntax highlighting and diff viewers before building.
   - Real-time build logs with unprivileged `makepkg` execution for maximum security.
   - Automatic detection and support for `yay` and `paru`.
-- **System Updates**:
+- **System Updates & Lock Safety**:
+  - **Isolated Update Checks**: Queries an isolated user sync database directory (`/tmp/checkup-db-${UID}/`), completely eliminating lock contention with system `pacman` and `/var/lib/pacman/db.lck`.
+  - **Stale Lock & Download Cleanup**: Automatically detects and purges stale lock files and lingering `.part` downloads from interrupted checks.
+  - **Resilient Mirror Handling & Adaptive Timeouts**: 60s ALPM synchronization headroom to gracefully fall back across secondary mirrors. Automatically warns if the mirror list is stale (>30 days) and provides a direct one-click "Open Mirrors" recovery action.
   - Live check for updates with package size, delta calculation, and version comparisons.
   - One-click update application with full polkit/sudo privilege elevation.
   - Arch Linux security advisories and news integration.
@@ -23,6 +28,13 @@ Repository: https://github.com/iskrypynets/cockpit-aur
 - **Repository & Mirror Management**:
   - Test mirror speeds, update `/etc/pacman.d/mirrorlist`, and restore backups.
   - Manage pacman keyring, cache cleanup, and pacsave/pacnew configuration files.
+- **Mobile & Remote Resiliency**:
+  - **Auto-Wake Session Recovery**: Automatically detects mobile lock/wake and browser tab visibility changes, testing transport health and re-establishing live Cockpit sessions without manual page reloads.
+  - Recommended `IdleTimeout=0` drop-in configuration to prevent 90s idle dropouts.
+  - Mobile clipboard copy button in terminal views.
+- **Internationalization (i18n)**:
+  - Full dual localization: English (`en`, default) and Ukrainian (`uk`).
+  - Automatic Cockpit locale detection with manual selection persistence.
 
 ---
 

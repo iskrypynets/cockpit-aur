@@ -183,4 +183,12 @@ describe("LogViewer", () => {
     expect(screen.getByText("==> WARNING: unverified signature")).toBeInTheDocument();
     expect(screen.getByText("Passed")).toBeInTheDocument();
   });
+
+  it("renders line numbers when showLineNumbers is true", () => {
+    const multiLine = "pkgname=foo\npkgver=1.0\npkgrel=1";
+    render(<LogViewer log={multiLine} showLineNumbers />);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+  });
 });

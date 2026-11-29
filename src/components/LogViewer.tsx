@@ -7,6 +7,7 @@ interface LogViewerProps {
   log: string;
   placeholder?: string;
   className?: string;
+  showLineNumbers?: boolean;
   "aria-label"?: string;
 }
 
@@ -243,9 +244,30 @@ function renderSemanticLineText(text: string): React.ReactNode {
   return <span style={{ color: "#e2e8f0" }}>{text}</span>;
 }
 
-export function renderLogLine(line: string, index: number): React.ReactNode {
+export function renderLogLine(line: string, index: number, showLineNumber = false): React.ReactNode {
+  const lineGutter = showLineNumber ? (
+    <span
+      style={{
+        display: "inline-block",
+        width: "2.75rem",
+        textAlign: "right",
+        marginRight: "0.85rem",
+        color: "#484f58",
+        userSelect: "none",
+        fontSize: "0.75rem",
+      }}
+    >
+      {index + 1}
+    </span>
+  ) : null;
+
   if (!line) {
-    return <div key={index} style={{ minHeight: "1.25em" }}>&nbsp;</div>;
+    return (
+      <div key={index} style={{ minHeight: "1.25em" }}>
+        {lineGutter}
+        &nbsp;
+      </div>
+    );
   }
 
   // If the line contains ANSI escape codes, render with exact ANSI styles
@@ -253,6 +275,7 @@ export function renderLogLine(line: string, index: number): React.ReactNode {
     const spans = parseAnsiSpans(line);
     return (
       <div key={index} style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.6 }}>
+        {lineGutter}
         {spans.map((span, sIdx) => (
           <span
             key={sIdx}
@@ -291,6 +314,7 @@ export function renderLogLine(line: string, index: number): React.ReactNode {
 
     return (
       <div key={index} style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.6 }}>
+        {lineGutter}
         {timestamp && <span style={{ color: "#64748b", marginRight: "0.5rem" }}>{timestamp.trim()}</span>}
         <span style={{ color: initiatorColor, fontWeight: 700, marginRight: "0.5rem" }}>{initiator}</span>
         {renderSemanticLineText(msg)}
@@ -300,6 +324,7 @@ export function renderLogLine(line: string, index: number): React.ReactNode {
 
   return (
     <div key={index} style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.6 }}>
+      {lineGutter}
       {renderSemanticLineText(line)}
     </div>
   );
@@ -314,6 +339,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   log,
   placeholder,
   className,
+  showLineNumbers = false,
   "aria-label": ariaLabel = "Output",
 }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -556,7 +582,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
         aria-label={ariaLabel}
       >
         {lines && lines.length > 0 ? (
-          lines.map((line, idx) => renderLogLine(line, idx))
+          lines.map((line, idx) => renderLogLine(line, idx, showLineNumbers))
         ) : (
           <span style={{ color: "#64748b" }}>{placeholder || "No output recorded"}</span>
         )}
