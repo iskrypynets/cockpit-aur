@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   detectCockpitLocale,
   detectLocale,
@@ -57,9 +57,23 @@ describe("i18n locale detection", () => {
     expect(_("Reload page")).toBe("Перезавантажити сторінку");
   });
 
-  it("falls back to CockpitLang cookie when cockpit.language is absent", () => {
+  it("prefers CockpitLang cookie even when cockpit.language is default en", () => {
+    (window as unknown as { cockpit?: { language?: string } }).cockpit = { language: "en" };
     document.cookie = "CockpitLang=uk-ua; path=/";
     expect(detectCockpitLocale()).toBe("uk");
+
+    document.cookie = "CockpitLang=en-us; path=/";
+    expect(detectCockpitLocale()).toBe("en");
+  });
+
+  it("falls back to navigator.language when CockpitLang cookie is absent and cockpit.language is default en", () => {
+    (window as unknown as { cockpit?: { language?: string } }).cockpit = { language: "en" };
+    const spy = vi.spyOn(navigator, "language", "get").mockReturnValue("uk-UA");
+    try {
+      expect(detectCockpitLocale()).toBe("uk");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("allows manual override via setLocalePreference and resets on auto", () => {

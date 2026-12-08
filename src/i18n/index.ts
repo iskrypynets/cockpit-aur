@@ -36,22 +36,35 @@ function readCockpitLangCookie(): string | null {
 }
 
 export function detectCockpitLocale(): Locale {
-  let lang: string | null | undefined;
+  // 1. Cockpit shell's explicit Display Language cookie (same priority as Cockpit shell.js).
+  const cookieLang = readCockpitLangCookie();
+  if (cookieLang) {
+    return parseLocaleTag(cookieLang) === "uk" ? "uk" : "en";
+  }
+
+  // 2. Non-default cockpit.language (base1/cockpit.js initializes it to "en" unless po.js overrides it).
+  let cockpitLang: string | null | undefined;
   try {
     if (typeof cockpit !== "undefined" && cockpit?.language) {
-      lang = cockpit.language;
+      cockpitLang = cockpit.language;
     }
   } catch {
     // cockpit global may not be defined in unit tests
   }
-  if (!lang && typeof window !== "undefined") {
+  if (!cockpitLang && typeof window !== "undefined") {
     const win = window as unknown as { cockpit?: { language?: string } };
-    lang = win.cockpit?.language;
+    cockpitLang = win.cockpit?.language;
   }
-  if (!lang) {
-    lang = readCockpitLangCookie();
+  if (parseLocaleTag(cockpitLang) === "uk") {
+    return "uk";
   }
-  return parseLocaleTag(lang) === "uk" ? "uk" : "en";
+
+  // 3. Fallback to browser language when CockpitLang cookie is unset (exact Cockpit shell.js behavior).
+  if (typeof navigator !== "undefined" && navigator.language) {
+    return parseLocaleTag(navigator.language) === "uk" ? "uk" : "en";
+  }
+
+  return "en";
 }
 
 export function getLocalePreference(): LocalePreference {

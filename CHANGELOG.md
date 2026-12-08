@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.5] - 2026-12-08
+
+### Fixed
+- **Cockpit shell language auto-detection** (`src/i18n/index.ts`, `src/index.html`):
+  - Fixed `detectCockpitLocale()` to check the `CockpitLang` cookie first and fall back to `navigator.language` when unset (matching Cockpit `shell.js`), instead of being shadowed by `base1/cockpit.js`'s default `cockpit.language = "en"`.
+  - Updated asset cache-busting query string in `src/index.html` to `?v=0.6.5`.
+
 ## [0.6.4] - 2026-12-08
 
 ### Added
