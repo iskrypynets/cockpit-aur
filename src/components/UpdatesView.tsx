@@ -294,14 +294,14 @@ const pacnewSummary = (status: PacnewStatus) => status.has_pacnew
 
 const PacnewFileList: React.FC<{ files: PacnewStatus["files"] }> = ({ files }) => (
   <>
-    <List>
+    <List className="pf-v6-u-mt-xs">
       {files.slice(0, 5).map((f) => (
         <ListItem key={f.path}>
-          <strong>{f.path}</strong>{f.package && ` (${f.package})`}
+          <span><strong>{f.path}</strong>{f.package && ` (${f.package})`}</span>
         </ListItem>
       ))}
     </List>
-    {files.length > 5 && <p>And {files.length - 5} more.</p>}
+    {files.length > 5 && <p className="pf-v6-u-mt-xs">And {files.length - 5} more.</p>}
   </>
 );
 
@@ -2771,16 +2771,22 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     }) : [];
     const rows = checkRows.length > 0 && skippedStep ? [skippedStep, ...checkRows] : checkRows;
     const nextSteps = rows.length > 0 && (
-      <section aria-labelledby="updates-next-steps" className="pf-v6-u-mt-lg pf-v6-u-text-align-left">
+      <section
+        aria-labelledby="updates-next-steps"
+        className="pf-v6-u-mt-lg pf-v6-u-text-align-start"
+        style={{ width: "100%", maxWidth: "46rem", marginInline: "auto" }}
+      >
         <Content component={ContentVariants.h3} id="updates-next-steps">Next steps</Content>
         {servicesPartialAlert}
         <List isPlain isBordered aria-labelledby="updates-next-steps">
           {rows.map((row) => (
             <ListItem key={row.key}>
               <Flex
+                className="pf-v6-u-w-100"
                 justifyContent={{ default: "justifyContentSpaceBetween" }}
                 alignItems={{ default: "alignItemsCenter" }}
                 flexWrap={{ default: "wrap" }}
+                gap={{ default: "gapMd" }}
               >
                 <FlexItem flex={{ default: "flex_1" }}>{row.text}</FlexItem>
                 {"action" in row && row.action && <FlexItem>{row.action}</FlexItem>}

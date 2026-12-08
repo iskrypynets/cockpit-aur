@@ -441,24 +441,45 @@ export const LogViewer: React.FC<LogViewerProps> = ({
     if (!log) return null;
     const rawLines = log.split(/\r?\n|\r/);
     const result: string[] = [];
+    let lastKey: string | null = null;
 
-    // Helper to detect download / fetch / compile progress lines (curl, git, pacman progress meters)
-    const isProgressLine = (text: string) => {
-      return (
+    // Identify repeatable progress lines that should overwrite the previous line in place.
+    // Lines with the same non-null key collapse into a single updating line.
+    const progressLineKey = (text: string): string | null => {
+      // ALPM transaction/check progress: "[ALPM] [upgrade_start] xapian-core 10%"
+      const alpmProgress = text.match(/^\[ALPM\]\s*\[([a-z0-9_]+)\]\s*(.*?)\s+\d+%$/i);
+      if (alpmProgress) {
+        return `alpm:${alpmProgress[1].toLowerCase()}:${alpmProgress[2]}`;
+      }
+
+      // ALPM download progress / completion: "[ALPM] Downloading foo.pkg: 50%" -> "[ALPM] Downloaded foo.pkg"
+      const alpmDownload = text.match(/^\[ALPM\]\s*Download(?:ing|ed)\s+(.+?)(?::\s*\d+%)?$/i);
+      if (alpmDownload) {
+        return `alpm-dl:${alpmDownload[1]}`;
+      }
+
+      // Raw download / fetch / compile progress meters (curl, git, AUR helpers)
+      if (
         /\[AUR\]\s*(?:\d+\s+[\d.]+[KkMmGg]?|\s*%\s*Total|\s*Dload\s+Upload|(?:Receiving|Resolving|Compressing|Writing)\s+objects:\s*\d+%)/i.test(text) ||
         /^\s*(?:\d+\s+[\d.]+[KkMmGg]?|\s*%\s*Total|\s*Dload\s+Upload|(?:Receiving|Resolving|Compressing|Writing)\s+objects:\s*\d+%)/i.test(text)
-      );
+      ) {
+        return "raw-progress";
+      }
+
+      return null;
     };
 
     for (const raw of rawLines) {
       const clean = raw.trimEnd();
       if (!clean) continue;
 
-      if (isProgressLine(clean) && result.length > 0 && isProgressLine(result[result.length - 1])) {
-        // Overwrite previous progress line in place so download progress updates cleanly on a single line
+      const key = progressLineKey(clean);
+      if (key !== null && key === lastKey && result.length > 0) {
+        // Overwrite previous progress line in place so progress updates cleanly on a single line
         result[result.length - 1] = clean;
       } else {
         result.push(clean);
+        lastKey = key;
       }
     }
 

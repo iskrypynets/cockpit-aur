@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1] - 2026-12-08
+
+### Fixed
+- **In-place ALPM progress updates in LogViewer** (`src/components/LogViewer.tsx`):
+  - Collapsed consecutive ALPM transaction/check progress lines (e.g. `[ALPM] [upgrade_start] xapian-core 10%` → `100%`) and ALPM download progress lines (`Downloading` → `Downloaded`) on a single updating line per operation/package or filename.
+- **Next steps & configuration review list alignment** (`src/components/UpdatesView.tsx`):
+  - Replaced deprecated PatternFly v5 `pf-v6-u-text-align-left` class with `pf-v6-u-text-align-start`, centered the Next steps block (`max-width: 46rem`), stretched row flex containers to full width with gap spacing, and fixed `PacnewFileList` spacing/wrapping.
+
 ## [0.6.0] - 2026-11-29
 
 ### Security

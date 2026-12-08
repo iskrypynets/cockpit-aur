@@ -191,4 +191,43 @@ describe("LogViewer", () => {
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
   });
+
+  it("collapses consecutive ALPM progress percentages for the same package in place", () => {
+    const progressLog = [
+      "[ALPM] [upgrade_start] xapian-core 10%",
+      "[ALPM] [upgrade_start] xapian-core 12%",
+      "[ALPM] [upgrade_start] xapian-core 69%",
+      "[ALPM] [upgrade_start] xapian-core 100%",
+      "[ALPM] [upgrade_start] linux 25%",
+      "[ALPM] [upgrade_start] linux 100%",
+      "[ALPM] [integrity_start]  50%",
+      "[ALPM] [integrity_start]  100%",
+    ].join("\n");
+
+    render(<LogViewer log={progressLog} />);
+    expect(screen.queryByText("[upgrade_start] xapian-core 10%")).not.toBeInTheDocument();
+    expect(screen.queryByText("[upgrade_start] xapian-core 69%")).not.toBeInTheDocument();
+    expect(screen.getByText("[upgrade_start] xapian-core 100%")).toBeInTheDocument();
+    expect(screen.queryByText("[upgrade_start] linux 25%")).not.toBeInTheDocument();
+    expect(screen.getByText("[upgrade_start] linux 100%")).toBeInTheDocument();
+    expect(screen.queryByText("[integrity_start] 50%")).not.toBeInTheDocument();
+    expect(screen.getByText("[integrity_start] 100%")).toBeInTheDocument();
+  });
+
+  it("collapses consecutive ALPM download progress lines for the same file", () => {
+    const downloadLog = [
+      "[ALPM] Downloading core.db",
+      "[ALPM] Downloading core.db: 50%",
+      "[ALPM] Downloaded core.db",
+      "[ALPM] Downloading extra.db: 30%",
+      "[ALPM] Downloading extra.db: 80%",
+    ].join("\n");
+
+    render(<LogViewer log={downloadLog} />);
+    expect(screen.queryByText("Downloading core.db")).not.toBeInTheDocument();
+    expect(screen.queryByText("Downloading core.db: 50%")).not.toBeInTheDocument();
+    expect(screen.getByText("Downloaded core.db")).toBeInTheDocument();
+    expect(screen.queryByText("Downloading extra.db: 30%")).not.toBeInTheDocument();
+    expect(screen.getByText("Downloading extra.db: 80%")).toBeInTheDocument();
+  });
 });
