@@ -1108,7 +1108,22 @@ function runStreamingBackend(
           }
           callbacks.onData?.(lineText);
         } else if (event.type === "progress") {
-          callbacks.onData?.(`[ALPM] [${event.operation}] ${event.package} ${event.percent}%\n`);
+          const pkg = event.package ? ` ${event.package}` : "";
+          let label: string;
+          switch (event.operation) {
+            case "add_start": label = `Installing${pkg}`; break;
+            case "upgrade_start": label = `Upgrading${pkg}`; break;
+            case "downgrade_start": label = `Downgrading${pkg}`; break;
+            case "reinstall_start": label = `Reinstalling${pkg}`; break;
+            case "remove_start": label = `Removing${pkg}`; break;
+            case "conflicts_start": label = "Checking for file conflicts"; break;
+            case "diskspace_start": label = "Checking available disk space"; break;
+            case "integrity_start": label = "Checking package integrity"; break;
+            case "load_start": label = "Loading package files"; break;
+            case "keyring_start": label = "Checking keyring"; break;
+            default: label = `${event.operation}${pkg}`; break;
+          }
+          callbacks.onData?.(`[ALPM] ${label}: ${event.percent}%\n`);
         } else if (event.type === "download") {
           if (event.event === "progress" && event.downloaded && event.total) {
             const pct = Math.round((event.downloaded / event.total) * 100);
@@ -1119,20 +1134,36 @@ function runStreamingBackend(
             callbacks.onData?.(`[ALPM] Downloading ${event.filename}\n`);
           }
         } else if (event.type === "event") {
-          if (event.event === "other") continue;
-          let eventMsg = event.event;
-          if (event.event === "transaction_start") eventMsg = "transaction started";
-          else if (event.event === "transaction_done") eventMsg = "transaction completed";
-          else if (event.event === "hook_run_start") eventMsg = `running '${event.package || "hook"}'...`;
-          else if (event.event === "hook_run_done") eventMsg = `completed '${event.package || "hook"}'`;
-          else if (event.event === "hook_start") eventMsg = "running pre/post-transaction hooks";
-          else if (event.event === "hook_done") eventMsg = "transaction hooks completed";
-          else if (event.event === "scriptlet") {
+          if (
+            event.event === "other" ||
+            event.event === "install" ||
+            event.event === "upgrade" ||
+            event.event === "reinstall" ||
+            event.event === "downgrade" ||
+            event.event === "remove"
+          ) {
+            continue;
+          }
+          if (event.event === "scriptlet") {
             const trimmedScriptlet = (event.package ?? "").trim();
             if (!trimmedScriptlet) continue;
-            eventMsg = `scriptlet ${trimmedScriptlet}`;
+            callbacks.onData?.(`[ALPM-SCRIPTLET] ${trimmedScriptlet}\n`);
+            continue;
           }
-          else if (event.package) eventMsg = `${event.event} ${event.package}`;
+          let eventMsg: string;
+          switch (event.event) {
+            case "retrieve_start": eventMsg = "Retrieving files..."; break;
+            case "retrieve_done": eventMsg = "Finished retrieving files"; break;
+            case "retrieve_failed": eventMsg = "Failed to retrieve files"; break;
+            case "db_missing": eventMsg = `Database '${event.package || "unknown"}' is missing`; break;
+            case "transaction_start": eventMsg = "Processing package changes..."; break;
+            case "transaction_done": eventMsg = "Transaction completed"; break;
+            case "hook_start": eventMsg = "Running transaction hooks..."; break;
+            case "hook_done": eventMsg = "Transaction hooks completed"; break;
+            case "hook_run_start": eventMsg = `Running '${event.package || "hook"}'...`; break;
+            case "hook_run_done": eventMsg = `Completed '${event.package || "hook"}'`; break;
+            default: eventMsg = event.package ? `${event.event} ${event.package}` : event.event; break;
+          }
           callbacks.onData?.(`[ALPM] ${eventMsg}\n`);
         } else if (event.type === "complete") {
           terminal = { success: event.success, message: event.message, code: event.code ? asErrorCode(event.code) : undefined, details: event.details };

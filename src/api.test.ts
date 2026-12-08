@@ -644,7 +644,7 @@ describe("runUpgrade", () => {
     mockProc._emit(JSON.stringify(progressEvent) + "\n");
 
     expect(callbacks.onEvent).toHaveBeenCalledWith(progressEvent);
-    expect(callbacks.onData).toHaveBeenCalledWith("[ALPM] [upgrade_start] linux 20%\n");
+    expect(callbacks.onData).toHaveBeenCalledWith("[ALPM] Upgrading linux: 20%\n");
   });
 
   it("handles buffered incomplete lines", () => {

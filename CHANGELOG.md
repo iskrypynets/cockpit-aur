@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3] - 2026-12-08
+
+### Changed
+- **Unified ALPM console log formatting** (`src/api.ts`, `src/components/LogViewer.tsx`):
+  - Replaced raw snake_case ALPM event/progress names (`retrieve_start`, `[keyring_start]`, `[upgrade_start]`, etc.) with consistent human-readable Sentence-case messages (`Retrieving files...`, `Checking keyring: 100%`, `Upgrading <pkg>: 100%`, `Processing package changes...`, `Transaction completed`).
+  - Removed duplicate package operation start/done lines around progress lines and routed hook scriptlet output to the `[ALPM-SCRIPTLET]` tag.
+
 ## [0.6.2] - 2026-12-08
 
 ### Fixed

@@ -385,7 +385,13 @@ export const LogViewer: React.FC<LogViewerProps> = ({
     // Identify repeatable progress lines that should overwrite the previous line in place.
     // Lines with the same non-null key collapse into a single updating line.
     const progressLineKey = (text: string): string | null => {
-      // ALPM transaction/check progress: "[ALPM] [upgrade_start] xapian-core 10%"
+      // Unified ALPM progress: "[ALPM] Upgrading xapian-core: 10%", "[ALPM] Checking keyring: 50%"
+      const alpmLabeledProgress = text.match(/^\[ALPM\]\s*(.+?):\s*\d+%$/i);
+      if (alpmLabeledProgress) {
+        return `alpm-progress:${alpmLabeledProgress[1].toLowerCase()}`;
+      }
+
+      // Legacy ALPM transaction/check progress: "[ALPM] [upgrade_start] xapian-core 10%"
       const alpmProgress = text.match(/^\[ALPM\]\s*\[([a-z0-9_]+)\]\s*(.*?)\s+\d+%$/i);
       if (alpmProgress) {
         return `alpm:${alpmProgress[1].toLowerCase()}:${alpmProgress[2]}`;

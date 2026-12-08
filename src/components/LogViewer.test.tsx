@@ -194,24 +194,24 @@ describe("LogViewer", () => {
 
   it("collapses consecutive ALPM progress percentages for the same package in place", () => {
     const progressLog = [
-      "[ALPM] [upgrade_start] xapian-core 10%",
-      "[ALPM] [upgrade_start] xapian-core 12%",
-      "[ALPM] [upgrade_start] xapian-core 69%",
-      "[ALPM] [upgrade_start] xapian-core 100%",
-      "[ALPM] [upgrade_start] linux 25%",
-      "[ALPM] [upgrade_start] linux 100%",
-      "[ALPM] [integrity_start]  50%",
-      "[ALPM] [integrity_start]  100%",
+      "[ALPM] Upgrading xapian-core: 10%",
+      "[ALPM] Upgrading xapian-core: 12%",
+      "[ALPM] Upgrading xapian-core: 69%",
+      "[ALPM] Upgrading xapian-core: 100%",
+      "[ALPM] Upgrading linux: 25%",
+      "[ALPM] Upgrading linux: 100%",
+      "[ALPM] Checking package integrity: 50%",
+      "[ALPM] Checking package integrity: 100%",
     ].join("\n");
 
     render(<LogViewer log={progressLog} />);
-    expect(screen.queryByText("[upgrade_start] xapian-core 10%")).not.toBeInTheDocument();
-    expect(screen.queryByText("[upgrade_start] xapian-core 69%")).not.toBeInTheDocument();
-    expect(screen.getByText("[upgrade_start] xapian-core 100%")).toBeInTheDocument();
-    expect(screen.queryByText("[upgrade_start] linux 25%")).not.toBeInTheDocument();
-    expect(screen.getByText("[upgrade_start] linux 100%")).toBeInTheDocument();
-    expect(screen.queryByText("[integrity_start] 50%")).not.toBeInTheDocument();
-    expect(screen.getByText("[integrity_start] 100%")).toBeInTheDocument();
+    expect(screen.queryByText("Upgrading xapian-core: 10%")).not.toBeInTheDocument();
+    expect(screen.queryByText("Upgrading xapian-core: 69%")).not.toBeInTheDocument();
+    expect(screen.getByText("Upgrading xapian-core: 100%")).toBeInTheDocument();
+    expect(screen.queryByText("Upgrading linux: 25%")).not.toBeInTheDocument();
+    expect(screen.getByText("Upgrading linux: 100%")).toBeInTheDocument();
+    expect(screen.queryByText("Checking package integrity: 50%")).not.toBeInTheDocument();
+    expect(screen.getByText("Checking package integrity: 100%")).toBeInTheDocument();
   });
 
   it("collapses consecutive and interleaved ALPM download progress lines per file", async () => {
