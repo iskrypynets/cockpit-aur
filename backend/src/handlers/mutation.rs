@@ -142,7 +142,6 @@ pub(crate) fn setup_event_cb(handle: &mut Alpm, scope: EventScope) {
                 Some(h.name().to_string()),
                 hook_position(h.position(), h.total()),
             ),
-            _ if scope == EventScope::Upgrade => ("other".to_string(), None, None),
             _ => return,
         };
         let (current, total) = position.unzip();

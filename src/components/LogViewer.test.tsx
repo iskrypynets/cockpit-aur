@@ -214,20 +214,50 @@ describe("LogViewer", () => {
     expect(screen.getByText("[integrity_start] 100%")).toBeInTheDocument();
   });
 
-  it("collapses consecutive ALPM download progress lines for the same file", () => {
+  it("collapses consecutive and interleaved ALPM download progress lines per file", async () => {
+    let clipboardText = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          clipboardText = text;
+        },
+      },
+    });
+    Object.defineProperty(window, "isSecureContext", {
+      configurable: true,
+      value: true,
+    });
+
     const downloadLog = [
       "[ALPM] Downloading core.db",
-      "[ALPM] Downloading core.db: 50%",
+      "[ALPM] Downloading core.db.sig",
       "[ALPM] Downloaded core.db",
-      "[ALPM] Downloading extra.db: 30%",
-      "[ALPM] Downloading extra.db: 80%",
+      "[ALPM] Downloaded core.db.sig",
+      "[ALPM] Downloading opencv-5.1.0-5-x86_64.pkg.tar.zst",
+      "[ALPM] Downloading opencv-5.1.0-5-x86_64.pkg.tar.zst: 50%",
+      "[ALPM] Downloading opencv-5.1.0-5-x86_64.pkg.tar.zst: 100%",
+      "[ALPM] Downloading opencv-5.1.0-5-x86_64.pkg.tar.zst.sig",
+      "[ALPM] Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst",
+      "[ALPM] Downloading opencv-5.1.0-5-x86_64.pkg.tar.zst.sig: 100%",
+      "[ALPM] Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst.sig",
     ].join("\n");
 
     render(<LogViewer log={downloadLog} />);
-    expect(screen.queryByText("Downloading core.db")).not.toBeInTheDocument();
-    expect(screen.queryByText("Downloading core.db: 50%")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Downloading core\.db/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Downloading opencv/)).not.toBeInTheDocument();
     expect(screen.getByText("Downloaded core.db")).toBeInTheDocument();
-    expect(screen.queryByText("Downloading extra.db: 30%")).not.toBeInTheDocument();
-    expect(screen.getByText("Downloading extra.db: 80%")).toBeInTheDocument();
+    expect(screen.getByText("Downloaded core.db.sig")).toBeInTheDocument();
+    expect(screen.getByText("Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst")).toBeInTheDocument();
+    expect(screen.getByText("Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst.sig")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy log" }));
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+    expect(clipboardText).toBe([
+      "[ALPM] Downloaded core.db",
+      "[ALPM] Downloaded core.db.sig",
+      "[ALPM] Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst",
+      "[ALPM] Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst.sig",
+    ].join("\n"));
   });
 });

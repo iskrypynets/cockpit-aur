@@ -373,14 +373,79 @@ export const LogViewer: React.FC<LogViewerProps> = ({
     el.focus();
   };
 
+  const lines = useMemo(() => {
+    if (!log) return null;
+    const rawLines = log.split(/\r?\n|\r/);
+    const result: string[] = [];
+    let lastKey: string | null = null;
+    // Track active ALPM downloads by filename so interleaved downloads (e.g. .pkg.tar.zst + .sig)
+    // update their own line in place instead of duplicating lines.
+    const activeDownloadIndices = new Map<string, number>();
+
+    // Identify repeatable progress lines that should overwrite the previous line in place.
+    // Lines with the same non-null key collapse into a single updating line.
+    const progressLineKey = (text: string): string | null => {
+      // ALPM transaction/check progress: "[ALPM] [upgrade_start] xapian-core 10%"
+      const alpmProgress = text.match(/^\[ALPM\]\s*\[([a-z0-9_]+)\]\s*(.*?)\s+\d+%$/i);
+      if (alpmProgress) {
+        return `alpm:${alpmProgress[1].toLowerCase()}:${alpmProgress[2]}`;
+      }
+
+      // Raw download / fetch / compile progress meters (curl, git, AUR helpers)
+      if (
+        /\[AUR\]\s*(?:\d+\s+[\d.]+[KkMmGg]?|\s*%\s*Total|\s*Dload\s+Upload|(?:Receiving|Resolving|Compressing|Writing)\s+objects:\s*\d+%)/i.test(text) ||
+        /^\s*(?:\d+\s+[\d.]+[KkMmGg]?|\s*%\s*Total|\s*Dload\s+Upload|(?:Receiving|Resolving|Compressing|Writing)\s+objects:\s*\d+%)/i.test(text)
+      ) {
+        return "raw-progress";
+      }
+
+      return null;
+    };
+
+    for (const raw of rawLines) {
+      const clean = raw.trimEnd();
+      if (!clean) continue;
+
+      // Handle ALPM download progress/completion by filename even when interleaved with .sig files
+      const alpmDownload = clean.match(/^\[ALPM\]\s*Download(ing|ed)\s+(.+?)(?::\s*\d+%)?$/i);
+      if (alpmDownload) {
+        const isCompleted = alpmDownload[1].toLowerCase() === "ed";
+        const filename = alpmDownload[2];
+        const existingIdx = activeDownloadIndices.get(filename);
+        if (existingIdx !== undefined) {
+          result[existingIdx] = clean;
+          if (isCompleted) activeDownloadIndices.delete(filename);
+        } else {
+          result.push(clean);
+          if (!isCompleted) activeDownloadIndices.set(filename, result.length - 1);
+        }
+        lastKey = null;
+        continue;
+      }
+
+      const key = progressLineKey(clean);
+      if (key !== null && key === lastKey && result.length > 0) {
+        // Overwrite previous progress line in place so progress updates cleanly on a single line
+        result[result.length - 1] = clean;
+      } else {
+        result.push(clean);
+        lastKey = key;
+      }
+    }
+
+    return result;
+  }, [log]);
+
+  const exportText = lines ? lines.join("\n") : log;
+
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const copyLog = async () => {
-    if (!log) return;
+    if (!exportText) return;
     let ok = false;
     if (typeof navigator !== "undefined" && navigator.clipboard && window.isSecureContext) {
       try {
-        await navigator.clipboard.writeText(log);
+        await navigator.clipboard.writeText(exportText);
         ok = true;
       } catch {
         ok = false;
@@ -389,7 +454,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
     if (!ok && typeof document !== "undefined") {
       try {
         const textarea = document.createElement("textarea");
-        textarea.value = log;
+        textarea.value = exportText;
         textarea.style.position = "fixed";
         textarea.style.left = "-9999px";
         textarea.style.top = "-9999px";
@@ -410,11 +475,11 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   };
 
   const shareLog = async () => {
-    if (!log || !canShare) return;
+    if (!exportText || !canShare) return;
     try {
       await navigator.share({
         title: `${ariaLabel || "Cockpit AUR Log"}`,
-        text: log,
+        text: exportText,
       });
     } catch (e: unknown) {
       if ((e as { name?: string })?.name !== "AbortError") {
@@ -424,8 +489,8 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   };
 
   const downloadLog = () => {
-    if (!log) return;
-    const blob = new Blob([log], { type: "text/plain;charset=utf-8" });
+    if (!exportText) return;
+    const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -436,55 +501,6 @@ export const LogViewer: React.FC<LogViewerProps> = ({
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
-
-  const lines = useMemo(() => {
-    if (!log) return null;
-    const rawLines = log.split(/\r?\n|\r/);
-    const result: string[] = [];
-    let lastKey: string | null = null;
-
-    // Identify repeatable progress lines that should overwrite the previous line in place.
-    // Lines with the same non-null key collapse into a single updating line.
-    const progressLineKey = (text: string): string | null => {
-      // ALPM transaction/check progress: "[ALPM] [upgrade_start] xapian-core 10%"
-      const alpmProgress = text.match(/^\[ALPM\]\s*\[([a-z0-9_]+)\]\s*(.*?)\s+\d+%$/i);
-      if (alpmProgress) {
-        return `alpm:${alpmProgress[1].toLowerCase()}:${alpmProgress[2]}`;
-      }
-
-      // ALPM download progress / completion: "[ALPM] Downloading foo.pkg: 50%" -> "[ALPM] Downloaded foo.pkg"
-      const alpmDownload = text.match(/^\[ALPM\]\s*Download(?:ing|ed)\s+(.+?)(?::\s*\d+%)?$/i);
-      if (alpmDownload) {
-        return `alpm-dl:${alpmDownload[1]}`;
-      }
-
-      // Raw download / fetch / compile progress meters (curl, git, AUR helpers)
-      if (
-        /\[AUR\]\s*(?:\d+\s+[\d.]+[KkMmGg]?|\s*%\s*Total|\s*Dload\s+Upload|(?:Receiving|Resolving|Compressing|Writing)\s+objects:\s*\d+%)/i.test(text) ||
-        /^\s*(?:\d+\s+[\d.]+[KkMmGg]?|\s*%\s*Total|\s*Dload\s+Upload|(?:Receiving|Resolving|Compressing|Writing)\s+objects:\s*\d+%)/i.test(text)
-      ) {
-        return "raw-progress";
-      }
-
-      return null;
-    };
-
-    for (const raw of rawLines) {
-      const clean = raw.trimEnd();
-      if (!clean) continue;
-
-      const key = progressLineKey(clean);
-      if (key !== null && key === lastKey && result.length > 0) {
-        // Overwrite previous progress line in place so progress updates cleanly on a single line
-        result[result.length - 1] = clean;
-      } else {
-        result.push(clean);
-        lastKey = key;
-      }
-    }
-
-    return result;
-  }, [log]);
 
   const lineCount = lines ? (lines[lines.length - 1] === "" ? lines.length - 1 : lines.length) : 0;
 

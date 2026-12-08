@@ -1119,6 +1119,7 @@ function runStreamingBackend(
             callbacks.onData?.(`[ALPM] Downloading ${event.filename}\n`);
           }
         } else if (event.type === "event") {
+          if (event.event === "other") continue;
           let eventMsg = event.event;
           if (event.event === "transaction_start") eventMsg = "transaction started";
           else if (event.event === "transaction_done") eventMsg = "transaction completed";
@@ -1126,6 +1127,11 @@ function runStreamingBackend(
           else if (event.event === "hook_run_done") eventMsg = `completed '${event.package || "hook"}'`;
           else if (event.event === "hook_start") eventMsg = "running pre/post-transaction hooks";
           else if (event.event === "hook_done") eventMsg = "transaction hooks completed";
+          else if (event.event === "scriptlet") {
+            const trimmedScriptlet = (event.package ?? "").trim();
+            if (!trimmedScriptlet) continue;
+            eventMsg = `scriptlet ${trimmedScriptlet}`;
+          }
           else if (event.package) eventMsg = `${event.event} ${event.package}`;
           callbacks.onData?.(`[ALPM] ${eventMsg}\n`);
         } else if (event.type === "complete") {

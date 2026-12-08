@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.2] - 2026-12-08
+
+### Fixed
+- **Interleaved ALPM download collapsing & clean log export** (`src/components/LogViewer.tsx`):
+  - Tracked active ALPM downloads by filename so interleaved `.pkg.tar.zst` and `.sig` downloads update in place and finish as a single `[ALPM] Downloaded <file>` line without leaving stale `100%` lines.
+  - Updated Copy, Share, and Download actions in `LogViewer` to export collapsed log lines instead of raw progress spam.
+- **Suppress noisy `[ALPM] other` and blank scriptlet lines** (`backend/src/handlers/mutation.rs`, `src/api.ts`):
+  - Removed the catch-all `"other"` event emission for unhandled libalpm lifecycle callbacks and trimmed empty `scriptlet` lines.
+
 ## [0.6.1] - 2026-12-08
 
 ### Fixed
