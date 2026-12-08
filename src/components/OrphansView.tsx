@@ -60,6 +60,7 @@ import { useAdminPermission } from "../hooks/useAdminPermission";
 import { useMutationGate } from "../hooks/useMutationGate";
 import { GatedButton } from "./GatedButton";
 import { useRefreshOnActivate } from "../hooks/useRefreshOnActivate";
+import { _ } from "../i18n";
 
 const REMOVAL_PLAN: ProgressPlan = { downloadBytes: 0, packages: 0 };
 
@@ -68,22 +69,22 @@ const REMOVED_NAMES_SHOWN = 10;
 // Spinner text is held back this long so a fast preview does not flash it.
 const PREVIEW_TEXT_DELAY_MS = 1000;
 
-const orphanCount = (n: number) => `${n} ${n === 1 ? "orphan" : "orphans"}`;
+const orphanCount = (n: number) => (n === 1 ? _("{n} orphan", { n }) : _("{n} orphans", { n }));
 
 const RUN_OWNER = "orphans";
 
-const orphanPackages = (n: number) => `${n} orphan ${n === 1 ? "package" : "packages"}`;
+const orphanPackages = (n: number) => (n === 1 ? _("{n} orphan package", { n }) : _("{n} orphan packages", { n }));
 
 class OrphanRemoval extends RunSession {
   constructor(readonly names: string[], readonly freed: number) {
-    super(`Removing ${orphanPackages(names.length)}`);
+    super(_("Removing {orphans}", { orphans: orphanPackages(names.length) }));
   }
 
   outcomeTitle(status: RunOutcome): string {
-    if (status === "success") return `Removed ${orphanPackages(this.names.length)}`;
+    if (status === "success") return _("Removed {orphans}", { orphans: orphanPackages(this.names.length) });
     return status === "stopped"
-      ? `Stopped removing ${orphanPackages(this.names.length)}`
-      : `Failed to remove ${orphanPackages(this.names.length)}`;
+      ? _("Stopped removing {orphans}", { orphans: orphanPackages(this.names.length) })
+      : _("Failed to remove {orphans}", { orphans: orphanPackages(this.names.length) });
   }
 }
 
@@ -142,23 +143,23 @@ const RemovalProgress: React.FC<{ session: RunSession; snapshot: RunSnapshot; he
               isAriaDisabled={cancelling}
               isLoading={cancelling}
             >
-              {cancelling ? "Cancelling…" : "Cancel"}
+              {cancelling ? _("Cancelling…") : _("Cancel")}
             </Button>
           </FlexItem>
         )}
       </Flex>
 
       {asking && (
-        <Alert component="h2" variant="warning" isInline id={questionId} title="Stop removing orphan packages?" className="pf-v6-u-mb-md">
+        <Alert component="h2" variant="warning" isInline id={questionId} title={_("Stop removing orphan packages?")} className="pf-v6-u-mb-md">
           <Content component={ContentVariants.p}>
-            The transaction is stopped before packages are removed. Once the commit step starts it cannot be stopped.
+            {_("The transaction is stopped before packages are removed. Once the commit step starts it cannot be stopped.")}
           </Content>
           <Flex spaceItems={{ default: "spaceItemsSm" }}>
             <Button variant="danger" onClick={() => answer(true)} aria-describedby={questionId}>
-              Stop removing orphan packages
+              {_("Stop removing orphan packages")}
             </Button>
             <Button variant="link" ref={keepRef} onClick={() => answer(false)} aria-describedby={questionId}>
-              Keep running
+              {_("Keep running")}
             </Button>
           </Flex>
         </Alert>
@@ -176,7 +177,7 @@ const RemovalProgress: React.FC<{ session: RunSession; snapshot: RunSnapshot; he
 
       <ExpandableLogViewer
         log={snapshot.log}
-        placeholder="Starting…"
+        placeholder={_("Starting…")}
         isExpanded={logExpanded}
         onToggle={setLogExpanded}
       />
@@ -210,14 +211,14 @@ const RemovalProgressBar: React.FC<{ snapshot: RunSnapshot }> = ({ snapshot }) =
 const RemovedNames: React.FC<{ names: string[] }> = ({ names }) => {
   const [expanded, setExpanded] = useState(false);
   const list = (
-    <List isPlain aria-label="Removed packages">
+    <List isPlain aria-label={_("Removed packages")}>
       {names.map((name) => <ListItem key={name}>{name}</ListItem>)}
     </List>
   );
   if (names.length <= REMOVED_NAMES_SHOWN) return list;
   return (
     <ExpandableSection
-      toggleText={expanded ? "Hide removed packages" : `Show ${names.length} removed packages`}
+      toggleText={expanded ? _("Hide removed packages") : _("Show {count} removed packages", { count: names.length })}
       isExpanded={expanded}
       onToggle={(_event, next) => setExpanded(next)}
     >
@@ -233,18 +234,23 @@ const RemovalResult: React.FC<{ snapshot: RunSnapshot; removal: OrphanRemoval; o
     const count = removal.names.length;
     return (
       <>
-        <EmptyState headingLevel="h2" icon={CheckCircleIcon} titleText="Orphan packages removed">
+        <EmptyState headingLevel="h2" icon={CheckCircleIcon} titleText={_("Orphan packages removed")}>
           <EmptyStateBody>
-            {snapshot.finishedAfterCancel && "The removal finished before it could be stopped. "}
-            {`Removed ${count} ${count === 1 ? "package" : "packages"}`}
-            {removal.freed > 0 ? `, freeing ${formatSize(removal.freed)}.` : "."}
+            {snapshot.finishedAfterCancel && `${_("The removal finished before it could be stopped.")} `}
+            {removal.freed > 0
+              ? (count === 1
+                ? _("Removed {count} package, freeing {size}.", { count, size: formatSize(removal.freed) })
+                : _("Removed {count} packages, freeing {size}.", { count, size: formatSize(removal.freed) }))
+              : (count === 1
+                ? _("Removed {count} package.", { count })
+                : _("Removed {count} packages.", { count }))}
             <RemovedNames names={removal.names} />
           </EmptyStateBody>
           {onBack && (
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={onBack}>
-                  Back to orphan list
+                  {_("Back to orphan list")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -261,10 +267,10 @@ const RemovalResult: React.FC<{ snapshot: RunSnapshot; removal: OrphanRemoval; o
       <Alert component="h2"
         variant={stopped ? "info" : "danger"}
         isInline
-        title={stopped ? "Orphan removal stopped" : "Orphan removal failed"}
-        actionLinks={onBack && <AlertActionLink onClick={onBack}>Back to orphan list</AlertActionLink>}
+        title={stopped ? _("Orphan removal stopped") : _("Orphan removal failed")}
+        actionLinks={onBack && <AlertActionLink onClick={onBack}>{_("Back to orphan list")}</AlertActionLink>}
       >
-        {stopped ? "The transaction was stopped before packages were removed. Your selection is kept." : (
+        {stopped ? _("The transaction was stopped before packages were removed. Your selection is kept.") : (
           <>
             {snapshot.error}
             <ErrorDetails details={snapshot.errorDetails} />
@@ -301,7 +307,7 @@ const RemovalDialog: React.FC<{ session: OrphanRemoval; onClose: () => void }> =
       </ModalBody>
       <ModalFooter>
         <Button variant={running ? "secondary" : "primary"} onClick={onClose}>
-          {running ? "Run in background" : "Close"}
+          {running ? _("Run in background") : _("Close")}
         </Button>
       </ModalFooter>
     </Modal>
@@ -352,7 +358,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
   const searchInputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
   const canAdmin = useAdminPermission();
-  const removeGate = useMutationGate("remove orphan packages", { permission: canAdmin, owner: "orphans" });
+  const removeGate = useMutationGate(_("remove orphan packages"), { permission: canAdmin, owner: "orphans" });
 
   const { activeSortIndex, activeSortDirection, getSortParams } = useSortableTable({
     sortableColumns: [1, 3, 4],
@@ -449,7 +455,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
       (preview) => {
         if (request !== previewRequestRef.current) return;
         setConfirm({ targets, preview, error: null });
-        announce(`Preview ready: ${preview.success ? previewSummary(preview) : "Cannot remove orphans"}`);
+        announce(_("Preview ready: {summary}", { summary: preview.success ? previewSummary(preview) : _("Cannot remove orphans") }));
       },
       (ex) => {
         if (request !== previewRequestRef.current) return;
@@ -462,7 +468,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
             details: ex instanceof BackendError ? ex.details : undefined,
           },
         });
-        announce("Could not check what will change");
+        announce(_("Could not check what will change"));
       },
     );
   }, [announce, resetStaleness]);
@@ -560,7 +566,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
 
   if (removal && removalSnapshot) {
     return removal.running ? (
-      <RemovalProgress session={removal} snapshot={removalSnapshot} heading="Removing orphan packages" />
+      <RemovalProgress session={removal} snapshot={removalSnapshot} heading={_("Removing orphan packages")} />
     ) : (
       <RemovalResult snapshot={removalSnapshot} removal={removal} onBack={backToList} />
     );
@@ -569,7 +575,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
   if (viewState === "loading") {
     return (
       <div className="pf-v6-u-p-xl pf-v6-u-text-align-center">
-        <Spinner /> Checking for orphan packages…
+        <Spinner /> {_("Checking for orphan packages…")}
       </div>
     );
   }
@@ -580,7 +586,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
         error={error.message}
         code={error.code}
         details={error.details}
-        title="Error loading orphans"
+        title={_("Error loading orphans")}
         isInline
         onRetry={retryLoad}
         showRetry
@@ -588,18 +594,20 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
     );
   }
 
-  const removeLabel = `Remove ${orphanCount(selected.size)}${hiddenSelectedCount > 0 ? ` (${hiddenSelectedCount} hidden by filter)` : ""}`;
+  const removeLabel = hiddenSelectedCount > 0
+    ? _("Remove {orphans} ({hidden} hidden by filter)", { orphans: orphanCount(selected.size), hidden: hiddenSelectedCount })
+    : _("Remove {orphans}", { orphans: orphanCount(selected.size) });
 
   if (!orphanData?.orphans.length) {
     return (
-      <EmptyState headingLevel="h2" icon={CheckCircleIcon} titleText="No orphan packages">
+      <EmptyState headingLevel="h2" icon={CheckCircleIcon} titleText={_("No orphan packages")}>
         <EmptyStateBody>
-          Your system has no orphan packages. Orphans are packages that were installed as dependencies but are no longer required by any other package.
+          {_("Your system has no orphan packages. Orphans are packages that were installed as dependencies but are no longer required by any other package.")}
         </EmptyStateBody>
         <EmptyStateFooter>
           <EmptyStateActions>
             <Button variant="secondary" onClick={retryLoad}>
-              Refresh
+              {_("Refresh")}
             </Button>
           </EmptyStateActions>
         </EmptyStateFooter>
@@ -614,16 +622,16 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
           <Flex spaceItems={{ default: "spaceItemsSm" }} alignItems={{ default: "alignItemsCenter" }}>
             <FlexItem>
               <StatBox
-                label="Space to Free"
+                label={_("Space to Free")}
                 value={formatSize(orphanData.total_size)}
                 color="success"
               />
             </FlexItem>
             <FlexItem>
               <HelpPopover
-                label="orphan packages"
-                header="Orphan packages"
-                body="Packages installed automatically as dependencies but no longer required by anything else. Safe to remove, can be reinstalled from repos if needed."
+                label={_("orphan packages")}
+                header={_("Orphan packages")}
+                body={_("Packages installed automatically as dependencies but no longer required by anything else. Safe to remove, can be reinstalled from repos if needed.")}
               />
             </FlexItem>
           </Flex>
@@ -632,8 +640,8 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
           <FlexItem>
             <SearchInput
               ref={searchInputRef}
-              placeholder="Filter orphans by name or description"
-              aria-label="Filter orphans"
+              placeholder={_("Filter orphans by name or description")}
+              aria-label={_("Filter orphans")}
               value={searchValue}
               onChange={(_event, value) => setSearchValue(value)}
               onClear={() => setSearchValue("")}
@@ -642,7 +650,7 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
           <FlexItem>
             <GatedButton
               gate={removeGate}
-              disabledReason={selected.size === 0 && "Select at least one orphan"}
+              disabledReason={selected.size === 0 && _("Select at least one orphan")}
               variant="danger"
               icon={<TrashIcon />}
               onClick={() => runPreview(selectedTargets())}
@@ -653,42 +661,42 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
         </Flex>
       </Flex>
 
-      <Table aria-label="Orphan packages" variant="compact">
+      <Table aria-label={_("Orphan packages")} variant="compact">
         <Thead>
           <Tr>
-            <Th screenReaderText="Select">
+            <Th screenReaderText={_("Select")}>
               <Checkbox
                 id="select-all-orphans"
                 isChecked={allFilteredSelected ? true : filteredSelectedCount > 0 ? null : false}
                 onChange={() => setFilteredSelected(!allFilteredSelected)}
-                aria-label={searchValue ? "Select all matching orphans" : "Select all orphans"}
+                aria-label={searchValue ? _("Select all matching orphans") : _("Select all orphans")}
               />
             </Th>
-            <Th sort={getSortParams(1)}>Package</Th>
-            <Th>Version</Th>
-            <Th sort={getSortParams(3)}>Size</Th>
-            <Th sort={getSortParams(4)}>Installed</Th>
-            <Th>Repository</Th>
-            <Th screenReaderText="Actions" />
+            <Th sort={getSortParams(1)}>{_("Package")}</Th>
+            <Th>{_("Version")}</Th>
+            <Th sort={getSortParams(3)}>{_("Size")}</Th>
+            <Th sort={getSortParams(4)}>{_("Installed")}</Th>
+            <Th>{_("Repository")}</Th>
+            <Th screenReaderText={_("Actions")} />
           </Tr>
         </Thead>
         <Tbody>
           {filteredAndSorted.map((pkg: OrphanPackage) => (
             <Tr key={pkg.name} isClickable onRowClick={(event) => !fromRowActions(event) && onRowClick(pkg.name)} isRowSelected={selected.has(pkg.name)}>
               <RowSelectCell
-                label={`Select ${pkg.name}`}
+                label={_("Select {name}", { name: pkg.name })}
                 isSelected={selected.has(pkg.name)}
                 onSelect={() => toggleSelected(pkg.name)}
               />
-              <Td dataLabel="Package">
+              <Td dataLabel={_("Package")}>
                 <Button variant="link" isInline className="pf-v6-u-p-0">
                   {pkg.name}
                 </Button>
               </Td>
-              <Td dataLabel="Version">{pkg.version}</Td>
-              <Td dataLabel="Size">{formatSize(pkg.installed_size)}</Td>
-              <Td dataLabel="Installed"><TimeAgo timestamp={pkg.install_date} /></Td>
-              <Td dataLabel="Repository">
+              <Td dataLabel={_("Version")}>{pkg.version}</Td>
+              <Td dataLabel={_("Size")}>{formatSize(pkg.installed_size)}</Td>
+              <Td dataLabel={_("Installed")}><TimeAgo timestamp={pkg.install_date} /></Td>
+              <Td dataLabel={_("Repository")}>
                 <Label isCompact color="grey">
                   {pkg.repository || "user"}
                 </Label>
@@ -712,11 +720,11 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
       </Table>
 
       {filteredAndSorted.length === 0 && (
-        <EmptyState headingLevel="h3" titleText="No orphans match your filter">
+        <EmptyState headingLevel="h3" titleText={_("No orphans match your filter")}>
           <EmptyStateFooter>
             <EmptyStateActions>
               <Button variant="primary" onClick={handleClearFilter}>
-                Clear filter
+                {_("Clear filter")}
               </Button>
             </EmptyStateActions>
           </EmptyStateFooter>
@@ -729,27 +737,27 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
         onClose={closeConfirm}
         aria-labelledby={confirmTitleId}
       >
-        <ModalHeader title="Remove orphan packages?" labelId={confirmTitleId} />
+        <ModalHeader title={_("Remove orphan packages?")} labelId={confirmTitleId} />
         <ModalBody>
           <PreviewStaleAlert staleAt={staleness.staleAt} />
           {confirm && (previewing ? (
             <Content component={ContentVariants.p}>
-              <Spinner size="md" aria-label="Checking what will change" />
-              {showPreviewText && " Checking what will change…"}
+              <Spinner size="md" aria-label={_("Checking what will change")} />
+              {showPreviewText && ` ${_("Checking what will change…")}`}
             </Content>
           ) : confirm.error ? (
             <ErrorAlert headingLevel="h2"
               error={confirm.error.message}
               code={confirm.error.code}
               details={confirm.error.details}
-              title="Could not check what will change"
+              title={_("Could not check what will change")}
               beforeNavigate={closeConfirm}
               onRetry={() => runPreview(confirm.targets)}
             />
           ) : confirm.preview && (
             <TransactionPreview
               preview={confirm.preview}
-              failureTitle="Cannot remove orphans"
+              failureTitle={_("Cannot remove orphans")}
               onAcknowledgedChange={setAcknowledgement}
               beforeNavigate={closeConfirm}
             />
@@ -763,16 +771,16 @@ export const OrphansView: React.FC<OrphansViewProps> = ({ onRowClick, onOrphansL
               onClick={startRemoval}
               disabledReason={removeGate.reason ?? (staleness.staleAt ? PREVIEW_STALE_REASON : acknowledgement?.reason)}
             >
-              {`Remove ${orphanCount(confirm.preview.remove.length)}`}
+              {_("Remove {orphans}", { orphans: orphanCount(confirm.preview.remove.length) })}
             </GatedButton>
           ) : confirm && !previewing && (
             <Button key="retry" variant="primary" onClick={() => runPreview(confirm.targets)}>
-              Check again
+              {_("Check again")}
             </Button>
           )}
-          {staleness.staleAt && confirm && <Button variant="secondary" onClick={() => runPreview(confirm.targets)}>Refresh preview</Button>}
+          {staleness.staleAt && confirm && <Button variant="secondary" onClick={() => runPreview(confirm.targets)}>{_("Refresh preview")}</Button>}
           <Button key="cancel" variant="link" onClick={closeConfirm}>
-            Cancel
+            {_("Cancel")}
           </Button>
         </ModalFooter>
       </Modal>

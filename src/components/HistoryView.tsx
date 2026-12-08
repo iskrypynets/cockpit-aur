@@ -9,6 +9,7 @@ import {
   AlertActionLink,
   AccordionItem,
   AccordionToggle,
+  Badge,
   Card,
   CardBody,
   Button,
@@ -31,6 +32,9 @@ import {
   SearchInput,
   Select,
   SelectOption,
+  Tab,
+  Tabs,
+  TabTitleText,
   ToggleGroup,
   ToggleGroupItem,
   Toolbar,
@@ -72,9 +76,11 @@ import { SEARCH_DEBOUNCE_MS } from "../constants";
 import { useRefreshOnActivate, useTabActive } from "../hooks/useRefreshOnActivate";
 import { useRouteOptionsSync, type RouteOptions } from "../hooks/useRoute";
 import { useAnnounce, useResultAnnouncement } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 
 type ViewState = "loading" | "ready" | "error";
 type ViewMode = "grouped" | "flat";
+type HistoryTab = "pacman" | "aur";
 
 const ACTION_COLORS: Record<string, "blue" | "green" | "red" | "orange" | "grey"> = {
   upgraded: "blue",
@@ -158,31 +164,31 @@ const ScheduledRunLabel: React.FC<{ match: ScheduledMatch; onShowInHistory: (run
   const { kind, run } = match;
   return (
     <Popover
-      headerContent={kind === "scheduled" ? "Scheduled upgrade" : "Probably a scheduled upgrade"}
+      headerContent={kind === "scheduled" ? _("Scheduled upgrade") : _("Probably a scheduled upgrade")}
       bodyContent={
         <div onClick={stopPropagation}>
           <DescriptionList isCompact isHorizontal>
             <DescriptionListGroup>
-              <DescriptionListTerm>Started</DescriptionListTerm>
+              <DescriptionListTerm>{_("Started")}</DescriptionListTerm>
               <DescriptionListDescription><TimeAgo timestamp={run.timestamp} /></DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
-              <DescriptionListTerm>Status</DescriptionListTerm>
+              <DescriptionListTerm>{_("Status")}</DescriptionListTerm>
               <DescriptionListDescription><RunStatus run={run} /></DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
-              <DescriptionListTerm>Packages</DescriptionListTerm>
+              <DescriptionListTerm>{_("Packages")}</DescriptionListTerm>
               <DescriptionListDescription>{runPackages(run)}</DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
-              <DescriptionListTerm>Duration</DescriptionListTerm>
+              <DescriptionListTerm>{_("Duration")}</DescriptionListTerm>
               <DescriptionListDescription>{formatDuration(run.duration_secs)}</DescriptionListDescription>
             </DescriptionListGroup>
           </DescriptionList>
           <RunDetails run={run} />
           {kind === "probable" && (
             <p className="pf-v6-u-mt-sm">
-              This run recorded no duration, so it is matched by start time only.
+              {_("This run recorded no duration, so it is matched by start time only.")}
             </p>
           )}
         </div>
@@ -197,12 +203,12 @@ const ScheduledRunLabel: React.FC<{ match: ScheduledMatch; onShowInHistory: (run
             onShowInHistory(run);
           }}
         >
-          Show in run history
+          {_("Show in run history")}
         </Button>
       )}
     >
       <Label color="teal" isCompact onClick={stopPropagation}>
-        {kind === "scheduled" ? "Scheduled upgrade" : "Probably scheduled"}
+        {kind === "scheduled" ? _("Scheduled upgrade") : _("Probably scheduled")}
       </Label>
     </Popover>
   );
@@ -240,6 +246,7 @@ interface HistoryViewProps {
 
 export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteChange }) => {
   const [initialRoute] = useState(() => parseRoute(routeOptions ?? {}));
+  const [historyTab, setHistoryTab] = useState<HistoryTab>("pacman");
   const [state, setState] = useState<ViewState>("loading");
   const [viewMode, setViewMode] = useState<ViewMode>("grouped");
   const [groupedData, setGroupedData] = useState<GroupedLogResponse | null>(null);
@@ -265,7 +272,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
   const filterToggleRef = useRef<ToolbarToggleGroup>(null);
   // PatternFly hardcodes the collapsed toggle's name as "Show Filters".
   useLayoutEffect(() => {
-    filterToggleRef.current?.toggleRef.current?.setAttribute("aria-label", "Show filters");
+    filterToggleRef.current?.toggleRef.current?.setAttribute("aria-label", _("Show filters"));
   });
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const expandAllRef = useRef(initialRoute.q !== "");
@@ -344,6 +351,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
       if (options.at !== target) {
         setTarget(options.at);
         if (options.at) {
+          setHistoryTab("pacman");
           setTargetSeq(loadSeqRef.current);
           void refreshHistoryRef.current();
           targetLoadRef.current = loadSeqRef.current;
@@ -590,7 +598,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
     searchInputRef.current?.focus();
   };
 
-  const actionChip = filter !== "all" ? [FILTER_LABELS[filter]] : [];
+  const actionChip = filter !== "all" ? [_(FILTER_LABELS[filter])] : [];
   const untilChip = until ? [until] : [];
 
   const handleViewModeChange = (mode: ViewMode) => {
@@ -639,16 +647,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
   // The logged origin decides; the time-window match only guesses for records without one.
   const renderOriginLabel = (origin: TransactionOrigin | null, timestamp: string, command?: string | null): React.ReactNode => {
     if (origin === "cockpit") {
-      return <Label color="blue" isCompact>From Cockpit</Label>;
+      return <Label color="blue" isCompact>{_("From Cockpit")}</Label>;
     }
     if (origin === "scheduled") {
       const match = scheduledMatch(timestamp, scheduledRuns);
       return match
         ? <ScheduledRunLabel match={{ ...match, kind: "scheduled" }} onShowInHistory={showRunInHistory} />
-        : <Label color="teal" isCompact>Scheduled upgrade</Label>;
+        : <Label color="teal" isCompact>{_("Scheduled upgrade")}</Label>;
     }
     if (origin === "pacman") {
-      return <Label color="grey" isCompact>CLI (Pacman)</Label>;
+      return <Label color="grey" isCompact>{_("CLI (Pacman)")}</Label>;
     }
 
     // Origin is unrecorded (null): check scheduled run match first
@@ -658,18 +666,18 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
     }
     if (command && (command.startsWith("cockpit-aur") || command.startsWith("cockpit-pacman"))) {
       if (command.includes("(scheduled)")) {
-        return <Label color="teal" isCompact>Scheduled upgrade</Label>;
+        return <Label color="teal" isCompact>{_("Scheduled upgrade")}</Label>;
       }
-      return <Label color="blue" isCompact>From Cockpit</Label>;
+      return <Label color="blue" isCompact>{_("From Cockpit")}</Label>;
     }
     if (command && (command.includes("yay") || command.includes("paru") || command.includes("/.cache/yay") || command.includes("/.cache/paru"))) {
       const helper = command.includes("paru") ? "paru" : "yay";
-      return <Label color="purple" isCompact>AUR ({helper})</Label>;
+      return <Label color="purple" isCompact>{_("AUR ({helper})", { helper })}</Label>;
     }
     if (command && command.startsWith("pacman")) {
-      return <Label color="grey" isCompact>CLI (Pacman)</Label>;
+      return <Label color="grey" isCompact>{_("CLI (Pacman)")}</Label>;
     }
-    return <Label color="grey" isCompact>CLI / Terminal</Label>;
+    return <Label color="grey" isCompact>{_("CLI / Terminal")}</Label>;
   };
 
   const renderEntryRow = (entry: LogEntry, index: number, flat = false): React.ReactNode => {
@@ -682,20 +690,20 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
         onRowClick={(event) => !fromRowActions(event) && handleRowClick(rowKey, entry.package)}
         {...detailsRowProps(activeDetailsRow === rowKey)}
       >
-        <Td dataLabel="Package">
+        <Td dataLabel={_("Package")}>
           <Button variant="link" isInline className="pf-v6-u-p-0" {...{ [DETAILS_TRIGGER_ATTR]: rowKey }}>
             {entry.package}
           </Button>
         </Td>
-        <Td dataLabel="Version">
+        <Td dataLabel={_("Version")}>
           <code>{formatVersion(entry)}</code>
         </Td>
-        <Td dataLabel="Action">
+        <Td dataLabel={_("Action")}>
           <Label color={ACTION_COLORS[entry.action] || "grey"} icon={ACTION_ICONS[entry.action]}>
-            {entry.action}
+            {_(entry.action)}
           </Label>
         </Td>
-        <Td dataLabel="Time">
+        <Td dataLabel={_("Time")}>
           <TimeAgo timestamp={entry.timestamp} />
           {originLabel && <span className="pf-v6-u-ml-sm">{originLabel}</span>}
         </Td>
@@ -715,35 +723,35 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
     if (group.upgraded_count > 0) {
       labels.push(
         <Label key="upgraded" color="blue" isCompact>
-          {group.upgraded_count} upgraded
+          {_("{count} upgraded", { count: group.upgraded_count })}
         </Label>
       );
     }
     if (group.installed_count > 0) {
       labels.push(
         <Label key="installed" color="green" isCompact>
-          {group.installed_count} installed
+          {_("{count} installed", { count: group.installed_count })}
         </Label>
       );
     }
     if (group.removed_count > 0) {
       labels.push(
         <Label key="removed" color="red" isCompact>
-          {group.removed_count} removed
+          {_("{count} removed", { count: group.removed_count })}
         </Label>
       );
     }
     if (group.downgraded_count > 0) {
       labels.push(
         <Label key="downgraded" color="orange" isCompact>
-          {group.downgraded_count} downgraded
+          {_("{count} downgraded", { count: group.downgraded_count })}
         </Label>
       );
     }
     if (group.reinstalled_count > 0) {
       labels.push(
         <Label key="reinstalled" color="grey" isCompact>
-          {group.reinstalled_count} reinstalled
+          {_("{count} reinstalled", { count: group.reinstalled_count })}
         </Label>
       );
     }
@@ -755,11 +763,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
   const hasData = !!totals;
   const itemCount = viewMode === "grouped" ? (groupedData?.total_groups || 0) : (flatData?.total || 0);
   const resultCount = viewMode === "grouped" ? (groupedData?.groups.length || 0) : (flatData?.entries.length || 0);
-  const noun = viewMode === "grouped"
-    ? (itemCount === 1 ? "transaction" : "transactions")
-    : (itemCount === 1 ? "entry" : "entries");
   useResultAnnouncement(
-    state !== "ready" ? null : itemCount === 0 ? "No history entries match" : `${itemCount.toLocaleString()} ${noun}`,
+    state !== "ready"
+      ? null
+      : itemCount === 0
+        ? _("No history entries match")
+        : viewMode === "grouped"
+          ? plural(itemCount, "transaction")
+          : plural(itemCount, "entry", "entries"),
     resultKey,
   );
 
@@ -777,8 +788,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
   const targetHidden = filter !== "all" || searchQuery !== "" || until !== "" || viewMode === "flat" || offset > 0;
   const targetNotice = target && dataCurrent && dataSeq > targetSeq && !targetGroup
     ? targetHidden
-      ? `The transaction from ${formatRunTime(target)} is hidden by the current view`
-      : `The transaction from ${formatRunTime(target)} is not in the history`
+      ? _("The transaction from {time} is hidden by the current view", { time: formatRunTime(target) })
+      : _("The transaction from {time} is not in the history", { time: formatRunTime(target) })
     : null;
 
   useEffect(() => {
@@ -792,374 +803,387 @@ export const HistoryView: React.FC<HistoryViewProps> = ({ routeOptions, onRouteC
     toggle?.focus({ preventScroll: true });
   }, [focusRequest]);
 
-  if (state === "loading" && !hasData) {
-    return (
-      <Card>
-        <CardBody>
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading history">
-            <EmptyStateBody>Reading pacman.log…</EmptyStateBody>
-          </EmptyState>
-        </CardBody>
-      </Card>
-    );
-  }
+  const aurFailedCount = aurHistory.filter((e) => e.status === "failed").length;
 
-  if (state === "error" && !hasData) {
-    return (
-      <Card>
-        <CardBody>
-          <LoadErrorState what="history" error={error?.message} code={error?.code} details={error?.details} onRetry={loadHistory} />
-        </CardBody>
-      </Card>
-    );
-  }
+  const pacmanContent = state === "loading" && !hasData ? (
+    <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading history")}>
+      <EmptyStateBody>{_("Reading pacman.log…")}</EmptyStateBody>
+    </EmptyState>
+  ) : state === "error" && !hasData ? (
+    <LoadErrorState what={_("history")} error={error?.message} code={error?.code} details={error?.details} onRetry={loadHistory} />
+  ) : !resultCount && filter === "all" && !searchQuery && !until && state !== "loading" ? (
+    <EmptyState headingLevel="h2" icon={HistoryIcon} titleText={_("No history found")}>
+      <EmptyStateBody>
+        {_("No package history was found in /var/log/pacman.log.")}
+      </EmptyStateBody>
+      <EmptyStateFooter>
+        <EmptyStateActions>
+          <Button variant="secondary" onClick={loadHistory}>
+            {_("Refresh")}
+          </Button>
+        </EmptyStateActions>
+      </EmptyStateFooter>
+    </EmptyState>
+  ) : (
+    <div className="pf-v6-u-pt-md">
+      <Flex justifyContent={{ default: "justifyContentSpaceBetween" }} alignItems={{ default: "alignItemsFlexStart" }}>
+        <FlexItem>
+          <Flex spaceItems={{ default: "spaceItemsLg" }} className="pf-v6-u-mb-md">
+            <FlexItem>
+              <StatBox
+                label={_("Upgraded")}
+                value={(totals?.total_upgraded || 0).toLocaleString()}
+                color="info"
+              />
+            </FlexItem>
+            <FlexItem>
+              <StatBox
+                label={_("Installed")}
+                value={(totals?.total_installed || 0).toLocaleString()}
+                color="success"
+              />
+            </FlexItem>
+            <FlexItem>
+              <StatBox
+                label={_("Removed")}
+                value={(totals?.total_removed || 0).toLocaleString()}
+                color="danger"
+              />
+            </FlexItem>
+            {(totals?.total_other || 0) > 0 && (
+              <FlexItem>
+                <StatBox
+                  label={_("Other")}
+                  value={(totals?.total_other || 0).toLocaleString()}
+                  color="warning"
+                />
+              </FlexItem>
+            )}
+          </Flex>
+        </FlexItem>
+      </Flex>
 
-  if (!resultCount && filter === "all" && !searchQuery && !until && state !== "loading") {
-    return (
-      <Card>
-        <CardBody>
-          <EmptyState headingLevel="h2" icon={HistoryIcon} titleText="No history found">
-            <EmptyStateBody>
-              No package history was found in /var/log/pacman.log.
-            </EmptyStateBody>
-            <EmptyStateFooter>
-              <EmptyStateActions>
-                <Button variant="secondary" onClick={loadHistory}>
-                  Refresh
-                </Button>
-              </EmptyStateActions>
-            </EmptyStateFooter>
-          </EmptyState>
-        </CardBody>
-      </Card>
-    );
-  }
+      <Toolbar
+        clearAllFilters={clearFilters}
+        clearFiltersButtonText={_("Clear filters")}
+        numberOfFiltersText={() => _("Showing {filters}", { filters: [...actionChip, ...untilChip.map((d) => _("up to {date}", { date: d }))].join(", ") })}
+      >
+        <ToolbarContent>
+          <ToolbarItem>
+            <SearchInput
+              ref={searchInputRef}
+              placeholder={_("Filter by package name…")}
+              value={searchInput}
+              onChange={(_event, value) => setSearchInput(value)}
+              onClear={() => setSearchInput("")}
+              aria-label={_("Filter history by package name")}
+            />
+          </ToolbarItem>
+          <ToolbarToggleGroup ref={filterToggleRef} toggleIcon={<FilterIcon />} breakpoint="lg">
+            <ToolbarItem>
+              <ToggleGroup aria-label={_("History view mode")}>
+                <ToggleGroupItem
+                  text={_("Grouped")}
+                  isSelected={viewMode === "grouped"}
+                  onChange={() => handleViewModeChange("grouped")}
+                />
+                <ToggleGroupItem
+                  text={_("Flat")}
+                  isSelected={viewMode === "flat"}
+                  onChange={() => handleViewModeChange("flat")}
+                />
+              </ToggleGroup>
+            </ToolbarItem>
+            <ToolbarFilter
+              labels={actionChip}
+              deleteLabel={clearActionFilter}
+              categoryName={_(ACTION_CATEGORY)}
+            >
+              <Select
+                toggle={(toggleRef) => (
+                  <MenuToggle
+                    ref={toggleRef}
+                    onClick={() => setFilterOpen(!filterOpen)}
+                    isExpanded={filterOpen}
+                  >
+                    {_(FILTER_LABELS[filter])}
+                  </MenuToggle>
+                )}
+                onSelect={(_event, value) => handleFilterChange(value as HistoryFilterType)}
+                selected={filter}
+                isOpen={filterOpen}
+                onOpenChange={(isOpen) => setFilterOpen(isOpen)}
+              >
+                {(Object.keys(FILTER_LABELS) as HistoryFilterType[]).map((value) => (
+                  <SelectOption key={value} value={value}>{_(FILTER_LABELS[value])}</SelectOption>
+                ))}
+              </Select>
+            </ToolbarFilter>
+            <ToolbarFilter
+              labels={untilChip}
+              deleteLabel={backToLatest}
+              categoryName={_(UNTIL_CATEGORY)}
+            >
+              <DatePicker
+                value={until}
+                onChange={(_event, value, date) => handleUntilChange(value, date)}
+                aria-label={_("Show history up to date")}
+                buttonAriaLabel={_("Choose a date to show history up to")}
+              />
+            </ToolbarFilter>
+          </ToolbarToggleGroup>
+          {viewMode === "grouped" && (
+            <ToolbarItem>
+              <Button
+                variant="secondary"
+                onClick={toggleAllGroups}
+                isDisabled={!groupedData?.groups.length}
+              >
+                {allExpanded ? _("Collapse all") : _("Expand all")}
+              </Button>
+            </ToolbarItem>
+          )}
+          {refreshSpinner && (
+            <ToolbarItem alignSelf="center">
+              <Spinner size="md" aria-label={_("Refreshing history")} />
+            </ToolbarItem>
+          )}
+          <ToolbarItem variant="pagination" align={{ default: "alignEnd" }}>
+            <CompactPagination
+              itemCount={itemCount}
+              perPage={perPage}
+              page={page}
+              onSetPage={onSetPage}
+              onPerPageSelect={onPerPageSelect}
+              perPageOptions={PER_PAGE_OPTIONS}
+            />
+          </ToolbarItem>
+        </ToolbarContent>
+      </Toolbar>
+
+      {refreshError && state === "ready" && (
+        <RefreshFailedAlert
+          what={_("history")}
+          error={refreshError.message}
+          details={refreshError.details}
+          onRetry={() => { void refreshHistory(); }}
+          onClose={() => setRefreshError(null)}
+        />
+      )}
+
+      {targetNotice && (
+        <Alert
+          variant={targetHidden ? "info" : "warning"}
+          isInline
+          isPlain
+          title={targetNotice}
+          className="pf-v6-u-mb-sm"
+          actionClose={<AlertActionCloseButton onClose={() => setTarget("")} />}
+          actionLinks={targetHidden && <AlertActionLink onClick={showTarget}>{_("Show it")}</AlertActionLink>}
+        />
+      )}
+
+      {until && (
+        <Flex spaceItems={{ default: "spaceItemsSm" }} alignItems={{ default: "alignItemsCenter" }} className="pf-v6-u-mb-sm">
+          <FlexItem>{_("Showing entries up to {date}", { date: until })}</FlexItem>
+          <FlexItem>
+            <Button variant="link" isInline onClick={backToLatest}>
+              {_("Back to latest")}
+            </Button>
+          </FlexItem>
+        </Flex>
+      )}
+
+      <PackageRowActionsProvider>
+      <PackageDetailsDrawer
+        activeKey={activeDetailsRow}
+        packageDetails={selectedPackage}
+        isLoading={detailsLoading}
+        onClose={closeDetails}
+        error={detailsError}
+        errorCode={detailsErrorCode}
+        errorDetails={detailsErrorContext}
+        isRemoved={detailsRemoved}
+      >
+      {state === "loading" ? (
+        <EmptyState headingLevel="h3" icon={Spinner} titleText={_("Loading history")} />
+      ) : state === "error" ? (
+        <LoadErrorState what={_("history")} error={error?.message} code={error?.code} details={error?.details} onRetry={loadHistory} headingLevel="h3" />
+      ) : !resultCount ? (
+        <EmptyState headingLevel="h3" titleText={_("No matching entries")}>
+          <EmptyStateBody>
+            {searchQuery ? _('No history found for "{query}"', { query: searchQuery }) : _("No history found")}
+            {filter !== "all" && _(' with action "{action}"', { action: _(FILTER_LABELS[filter]) })}
+            {until && _(" up to {date}", { date: until })}.
+          </EmptyStateBody>
+          <EmptyStateFooter>
+            <EmptyStateActions>
+              <Button variant="link" onClick={clearFilters}>{_("Clear filters")}</Button>
+            </EmptyStateActions>
+          </EmptyStateFooter>
+        </EmptyState>
+      ) : viewMode === "flat" ? (
+        <>
+          <Table aria-label={_("Package history (flat)")} variant="compact" aria-busy={refreshing}>
+            <Thead>
+              <Tr>
+                <Th>{_("Package")}</Th>
+                <Th>{_("Version")}</Th>
+                <Th>{_("Action")}</Th>
+                <Th>{_("Time")}</Th>
+                <Th screenReaderText={_("Actions")} />
+              </Tr>
+            </Thead>
+            <Tbody>
+              {flatData?.entries.map((entry: LogEntry, index: number) => renderEntryRow(entry, index, true))}
+            </Tbody>
+          </Table>
+
+          <Pagination
+            itemCount={itemCount}
+            perPage={perPage}
+            page={page}
+            onSetPage={onSetPage}
+            onPerPageSelect={onPerPageSelect}
+            perPageOptions={PER_PAGE_OPTIONS}
+            variant="bottom"
+          />
+        </>
+      ) : (
+        <>
+          <Accordion asDefinitionList={false} aria-busy={refreshing}>
+            {groupedData?.groups.map((group: LogGroup) => {
+              const originLabel = renderOriginLabel(group.origin, group.start_time, group.command);
+              return (
+              <AccordionItem key={group.id} isExpanded={expandedGroups.has(group.id)}>
+                <Flex flexWrap={{ default: "nowrap" }} alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsNone" }}>
+                  <FlexItem grow={{ default: "grow" }} style={{ minWidth: 0 }}>
+                    <AccordionToggle
+                      onClick={() => toggleGroup(group.id)}
+                      id={`${group.id}-toggle`}
+                    >
+                      <Flex
+                        justifyContent={{ default: "justifyContentSpaceBetween" }}
+                        alignItems={{ default: "alignItemsCenter" }}
+                        style={{ width: "100%" }}
+                      >
+                        <FlexItem>
+                          <span style={{ fontWeight: 500 }}><TimeAgo timestamp={group.start_time} /></span>
+                          {group.entries.length > 1 && (
+                            <span style={{ color: "var(--pf-t--global--text--color--subtle)", marginLeft: "0.5rem" }}>
+                              ({plural(group.entries.length, "package")})
+                            </span>
+                          )}
+                          {group.part && group.parts && (
+                            <Label isCompact className="pf-v6-u-ml-sm">{_("Part {part} of {parts}", { part: group.part, parts: group.parts })}</Label>
+                          )}
+                          {group.command ? (group.origin === "cockpit" || group.origin === "scheduled" || group.command.startsWith("cockpit-") ? (
+                            <div style={{ color: "var(--pf-t--global--text--color--subtle)" }}>{describeRun(group.command)}</div>
+                          ) : (
+                            <div>
+                              <code style={{ color: "var(--pf-t--global--text--color--subtle)" }}>{group.command}</code>
+                            </div>
+                          )) : (
+                            <div style={{ color: "var(--pf-t--global--text--color--subtle)" }}>{_("Transaction")}</div>
+                          )}
+                        </FlexItem>
+                        <FlexItem>
+                          <Flex spaceItems={{ default: "spaceItemsSm" }}>
+                            {newGroupKeys.has(groupKey(group)) && (
+                              <Label color="purple" isCompact>{_("New")}</Label>
+                            )}
+                            {renderGroupSummary(group)}
+                          </Flex>
+                        </FlexItem>
+                      </Flex>
+                    </AccordionToggle>
+                  </FlexItem>
+                  {originLabel && <FlexItem className="pf-v6-u-px-md">{originLabel}</FlexItem>}
+                </Flex>
+                <AccordionContent id={`${group.id}-content`} hidden={!expandedGroups.has(group.id)}>
+                  {expandedGroups.has(group.id) && (
+                    <Table aria-label={_("Package history for {id}", { id: group.id })} variant="compact">
+                      <Thead>
+                        <Tr>
+                          <Th>{_("Package")}</Th>
+                          <Th>{_("Version")}</Th>
+                          <Th>{_("Action")}</Th>
+                          <Th>{_("Time")}</Th>
+                          <Th screenReaderText={_("Actions")} />
+                        </Tr>
+                      </Thead>
+                      <Tbody>
+                        {group.entries.map((entry: LogEntry, index: number) => renderEntryRow(entry, index))}
+                      </Tbody>
+                    </Table>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+              );
+            })}
+          </Accordion>
+
+          <Pagination
+            itemCount={itemCount}
+            perPage={perPage}
+            page={page}
+            onSetPage={onSetPage}
+            onPerPageSelect={onPerPageSelect}
+            perPageOptions={PER_PAGE_OPTIONS}
+            variant="bottom"
+          />
+        </>
+      )}
+      </PackageDetailsDrawer>
+      </PackageRowActionsProvider>
+
+      <ScheduleModal
+        isOpen={scheduleHistoryRun !== null}
+        onClose={() => setScheduleHistoryRun(null)}
+        focusRun={scheduleHistoryRun ?? undefined}
+      />
+    </div>
+  );
 
   return (
     <Card>
       <CardBody>
-        <Flex justifyContent={{ default: "justifyContentSpaceBetween" }} alignItems={{ default: "alignItemsFlexStart" }}>
-          <FlexItem>
-            <Flex spaceItems={{ default: "spaceItemsLg" }} className="pf-v6-u-mb-md">
-              <FlexItem>
-                <StatBox
-                  label="Upgraded"
-                  value={(totals?.total_upgraded || 0).toLocaleString()}
-                  color="info"
-                />
-              </FlexItem>
-              <FlexItem>
-                <StatBox
-                  label="Installed"
-                  value={(totals?.total_installed || 0).toLocaleString()}
-                  color="success"
-                />
-              </FlexItem>
-              <FlexItem>
-                <StatBox
-                  label="Removed"
-                  value={(totals?.total_removed || 0).toLocaleString()}
-                  color="danger"
-                />
-              </FlexItem>
-              {(totals?.total_other || 0) > 0 && (
-                <FlexItem>
-                  <StatBox
-                    label="Other"
-                    value={(totals?.total_other || 0).toLocaleString()}
-                    color="warning"
-                  />
-                </FlexItem>
-              )}
-            </Flex>
-          </FlexItem>
-        </Flex>
-
-        <Toolbar
-          clearAllFilters={clearFilters}
-          clearFiltersButtonText="Clear filters"
-          numberOfFiltersText={() => `Showing ${[...actionChip, ...untilChip.map((d) => `up to ${d}`)].join(", ")}`}
+        <Tabs
+          isSubtab
+          mountOnEnter
+          activeKey={historyTab}
+          onSelect={(_event, key) => setHistoryTab(key as HistoryTab)}
+          aria-label={_("History source")}
         >
-          <ToolbarContent>
-            <ToolbarItem>
-              <SearchInput
-                ref={searchInputRef}
-                placeholder="Filter by package name…"
-                value={searchInput}
-                onChange={(_event, value) => setSearchInput(value)}
-                onClear={() => setSearchInput("")}
-                aria-label="Filter history by package name"
-              />
-            </ToolbarItem>
-            <ToolbarToggleGroup ref={filterToggleRef} toggleIcon={<FilterIcon />} breakpoint="lg">
-              <ToolbarItem>
-                <ToggleGroup aria-label="History view mode">
-                  <ToggleGroupItem
-                    text="Grouped"
-                    isSelected={viewMode === "grouped"}
-                    onChange={() => handleViewModeChange("grouped")}
-                  />
-                  <ToggleGroupItem
-                    text="Flat"
-                    isSelected={viewMode === "flat"}
-                    onChange={() => handleViewModeChange("flat")}
-                  />
-                </ToggleGroup>
-              </ToolbarItem>
-              <ToolbarFilter
-                labels={actionChip}
-                deleteLabel={clearActionFilter}
-                categoryName={ACTION_CATEGORY}
-              >
-                <Select
-                  toggle={(toggleRef) => (
-                    <MenuToggle
-                      ref={toggleRef}
-                      onClick={() => setFilterOpen(!filterOpen)}
-                      isExpanded={filterOpen}
-                    >
-                      {FILTER_LABELS[filter]}
-                    </MenuToggle>
-                  )}
-                  onSelect={(_event, value) => handleFilterChange(value as HistoryFilterType)}
-                  selected={filter}
-                  isOpen={filterOpen}
-                  onOpenChange={(isOpen) => setFilterOpen(isOpen)}
-                >
-                  {(Object.keys(FILTER_LABELS) as HistoryFilterType[]).map((value) => (
-                    <SelectOption key={value} value={value}>{FILTER_LABELS[value]}</SelectOption>
-                  ))}
-                </Select>
-              </ToolbarFilter>
-              <ToolbarFilter
-                labels={untilChip}
-                deleteLabel={backToLatest}
-                categoryName={UNTIL_CATEGORY}
-              >
-                <DatePicker
-                  value={until}
-                  onChange={(_event, value, date) => handleUntilChange(value, date)}
-                  aria-label="Show history up to date"
-                  buttonAriaLabel="Choose a date to show history up to"
-                />
-              </ToolbarFilter>
-            </ToolbarToggleGroup>
-            {viewMode === "grouped" && (
-              <ToolbarItem>
-                <Button
-                  variant="secondary"
-                  onClick={toggleAllGroups}
-                  isDisabled={!groupedData?.groups.length}
-                >
-                  {allExpanded ? "Collapse all" : "Expand all"}
-                </Button>
-              </ToolbarItem>
-            )}
-            {refreshSpinner && (
-              <ToolbarItem alignSelf="center">
-                <Spinner size="md" aria-label="Refreshing history" />
-              </ToolbarItem>
-            )}
-            <ToolbarItem variant="pagination" align={{ default: "alignEnd" }}>
-              <CompactPagination
-                itemCount={itemCount}
-                perPage={perPage}
-                page={page}
-                onSetPage={onSetPage}
-                onPerPageSelect={onPerPageSelect}
-                perPageOptions={PER_PAGE_OPTIONS}
-              />
-            </ToolbarItem>
-          </ToolbarContent>
-        </Toolbar>
-
-        <AurHistoryCard
-          entries={aurHistory}
-          searchQuery={searchQuery}
-          isLoading={aurHistoryLoading}
-        />
-
-        {refreshError && state === "ready" && (
-          <RefreshFailedAlert
-            what="history"
-            error={refreshError.message}
-            details={refreshError.details}
-            onRetry={() => { void refreshHistory(); }}
-            onClose={() => setRefreshError(null)}
-          />
-        )}
-
-        {targetNotice && (
-          <Alert
-            variant={targetHidden ? "info" : "warning"}
-            isInline
-            isPlain
-            title={targetNotice}
-            className="pf-v6-u-mb-sm"
-            actionClose={<AlertActionCloseButton onClose={() => setTarget("")} />}
-            actionLinks={targetHidden && <AlertActionLink onClick={showTarget}>Show it</AlertActionLink>}
-          />
-        )}
-
-        {until && (
-          <Flex spaceItems={{ default: "spaceItemsSm" }} alignItems={{ default: "alignItemsCenter" }} className="pf-v6-u-mb-sm">
-            <FlexItem>Showing entries up to {until}</FlexItem>
-            <FlexItem>
-              <Button variant="link" isInline onClick={backToLatest}>
-                Back to latest
-              </Button>
-            </FlexItem>
-          </Flex>
-        )}
-
-        <PackageRowActionsProvider>
-        <PackageDetailsDrawer
-          activeKey={activeDetailsRow}
-          packageDetails={selectedPackage}
-          isLoading={detailsLoading}
-          onClose={closeDetails}
-          error={detailsError}
-          errorCode={detailsErrorCode}
-          errorDetails={detailsErrorContext}
-          isRemoved={detailsRemoved}
-        >
-        {state === "loading" ? (
-          <EmptyState headingLevel="h3" icon={Spinner} titleText="Loading history" />
-        ) : state === "error" ? (
-          <LoadErrorState what="history" error={error?.message} code={error?.code} details={error?.details} onRetry={loadHistory} headingLevel="h3" />
-        ) : !resultCount ? (
-          <EmptyState headingLevel="h3" titleText="No matching entries">
-            <EmptyStateBody>
-              {searchQuery ? `No history found for "${searchQuery}"` : "No history found"}
-              {filter !== "all" && ` with action "${FILTER_LABELS[filter]}"`}
-              {until && ` up to ${until}`}.
-            </EmptyStateBody>
-            <EmptyStateFooter>
-              <EmptyStateActions>
-                <Button variant="link" onClick={clearFilters}>Clear filters</Button>
-              </EmptyStateActions>
-            </EmptyStateFooter>
-          </EmptyState>
-        ) : viewMode === "flat" ? (
-          <>
-            <Table aria-label="Package history (flat)" variant="compact" aria-busy={refreshing}>
-              <Thead>
-                <Tr>
-                  <Th>Package</Th>
-                  <Th>Version</Th>
-                  <Th>Action</Th>
-                  <Th>Time</Th>
-                  <Th screenReaderText="Actions" />
-                </Tr>
-              </Thead>
-              <Tbody>
-                {flatData?.entries.map((entry: LogEntry, index: number) => renderEntryRow(entry, index, true))}
-              </Tbody>
-            </Table>
-
-            <Pagination
-              itemCount={itemCount}
-              perPage={perPage}
-              page={page}
-              onSetPage={onSetPage}
-              onPerPageSelect={onPerPageSelect}
-              perPageOptions={PER_PAGE_OPTIONS}
-              variant="bottom"
+          <Tab
+            eventKey="pacman"
+            title={<TabTitleText>Pacman</TabTitleText>}
+          >
+            {pacmanContent}
+          </Tab>
+          <Tab
+            eventKey="aur"
+            title={
+              <TabTitleText>
+                AUR
+                {aurHistory.length > 0 && (
+                  <>
+                    {" "}
+                    <Badge isRead={aurFailedCount === 0}>
+                      {aurHistory.length}
+                    </Badge>
+                  </>
+                )}
+              </TabTitleText>
+            }
+          >
+            <AurHistoryCard
+              embedded
+              entries={aurHistory}
+              isLoading={aurHistoryLoading}
             />
-          </>
-        ) : (
-          <>
-            <Accordion asDefinitionList={false} aria-busy={refreshing}>
-              {groupedData?.groups.map((group: LogGroup) => {
-                const originLabel = renderOriginLabel(group.origin, group.start_time, group.command);
-                return (
-                <AccordionItem key={group.id} isExpanded={expandedGroups.has(group.id)}>
-                  <Flex flexWrap={{ default: "nowrap" }} alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsNone" }}>
-                    <FlexItem grow={{ default: "grow" }} style={{ minWidth: 0 }}>
-                      <AccordionToggle
-                        onClick={() => toggleGroup(group.id)}
-                        id={`${group.id}-toggle`}
-                      >
-                        <Flex
-                          justifyContent={{ default: "justifyContentSpaceBetween" }}
-                          alignItems={{ default: "alignItemsCenter" }}
-                          style={{ width: "100%" }}
-                        >
-                          <FlexItem>
-                            <span style={{ fontWeight: 500 }}><TimeAgo timestamp={group.start_time} /></span>
-                            {group.entries.length > 1 && (
-                              <span style={{ color: "var(--pf-t--global--text--color--subtle)", marginLeft: "0.5rem" }}>
-                                ({plural(group.entries.length, "package")})
-                              </span>
-                            )}
-                            {group.part && group.parts && (
-                              <Label isCompact className="pf-v6-u-ml-sm">Part {group.part} of {group.parts}</Label>
-                            )}
-                            {group.command ? (group.origin === "cockpit" || group.origin === "scheduled" || group.command.startsWith("cockpit-") ? (
-                              <div style={{ color: "var(--pf-t--global--text--color--subtle)" }}>{describeRun(group.command)}</div>
-                            ) : (
-                              <div>
-                                <code style={{ color: "var(--pf-t--global--text--color--subtle)" }}>{group.command}</code>
-                              </div>
-                            )) : (
-                              <div style={{ color: "var(--pf-t--global--text--color--subtle)" }}>Transaction</div>
-                            )}
-                          </FlexItem>
-                          <FlexItem>
-                            <Flex spaceItems={{ default: "spaceItemsSm" }}>
-                              {newGroupKeys.has(groupKey(group)) && (
-                                <Label color="purple" isCompact>New</Label>
-                              )}
-                              {renderGroupSummary(group)}
-                            </Flex>
-                          </FlexItem>
-                        </Flex>
-                      </AccordionToggle>
-                    </FlexItem>
-                    {originLabel && <FlexItem className="pf-v6-u-px-md">{originLabel}</FlexItem>}
-                  </Flex>
-                  <AccordionContent id={`${group.id}-content`} hidden={!expandedGroups.has(group.id)}>
-                    {expandedGroups.has(group.id) && (
-                      <Table aria-label={`Package history for ${group.id}`} variant="compact">
-                        <Thead>
-                          <Tr>
-                            <Th>Package</Th>
-                            <Th>Version</Th>
-                            <Th>Action</Th>
-                            <Th>Time</Th>
-                            <Th screenReaderText="Actions" />
-                          </Tr>
-                        </Thead>
-                        <Tbody>
-                          {group.entries.map((entry: LogEntry, index: number) => renderEntryRow(entry, index))}
-                        </Tbody>
-                      </Table>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-                );
-              })}
-            </Accordion>
-
-            <Pagination
-              itemCount={itemCount}
-              perPage={perPage}
-              page={page}
-              onSetPage={onSetPage}
-              onPerPageSelect={onPerPageSelect}
-              perPageOptions={PER_PAGE_OPTIONS}
-              variant="bottom"
-            />
-          </>
-        )}
-        </PackageDetailsDrawer>
-        </PackageRowActionsProvider>
-
-        <ScheduleModal
-          isOpen={scheduleHistoryRun !== null}
-          onClose={() => setScheduleHistoryRun(null)}
-          focusRun={scheduleHistoryRun ?? undefined}
-        />
+          </Tab>
+        </Tabs>
       </CardBody>
     </Card>
   );

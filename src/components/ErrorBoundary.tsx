@@ -10,6 +10,7 @@ import {
   CodeBlockCode,
 } from "@patternfly/react-core";
 import { ExclamationCircleIcon } from "@patternfly/react-icons";
+import { _ } from "../i18n";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -57,7 +58,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   render(): ReactNode {
     const { hasError, error, errorInfo, showDetails, resetKey } = this.state;
-    const { children, fallbackTitle = "Something went wrong" } = this.props;
+    const { children, fallbackTitle = _("Something went wrong") } = this.props;
 
     if (hasError) {
       return (
@@ -68,18 +69,17 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           status="danger"
         >
           <EmptyStateBody>
-            An error occurred while rendering this section. Try again to show this
-            section again.
+            {_("An error occurred while rendering this section. Try again to show this section again.")}
           </EmptyStateBody>
           <EmptyStateFooter>
             <EmptyStateActions>
               <Button variant="primary" onClick={this.handleReload}>
-                Try again
+                {_("Try again")}
               </Button>
             </EmptyStateActions>
             {(error || errorInfo) && (
               <ExpandableSection
-                toggleText={showDetails ? "Hide details" : "Show details"}
+                toggleText={showDetails ? _("Hide details") : _("Show details")}
                 onToggle={(_event, expanded) => this.setState({ showDetails: expanded })}
                 isExpanded={showDetails}
               >

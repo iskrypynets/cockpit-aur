@@ -17,16 +17,17 @@ import {
   type TransactionPreview as PreviewData,
 } from "../api";
 import { formatTotalsLine } from "../transactionTotals";
+import { _ } from "../i18n";
 import { TransactionRisks, useRiskAcknowledgement, type Risks } from "./TransactionRisks";
 
 const COLLAPSE_OVER = 10;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const packageCount = (n: number) => (n === 1 ? _("{count} package", { count: n }) : _("{count} packages", { count: n }));
 
 /** One-line summary, e.g. "3 packages · Download size 12.4 MiB · Net size +48.1 MiB". */
 export function previewSummary(preview: PreviewData): string {
   const totals = formatPreviewTotals(preview);
-  return `${plural(totals.count, "package", "packages")} · ${formatTotalsLine(totals)}`;
+  return `${packageCount(totals.count)} · ${formatTotalsLine(totals)}`;
 }
 
 const Group: React.FC<{ title: string; count: number; alwaysExpanded?: boolean; children: React.ReactNode }> = ({
@@ -39,7 +40,7 @@ const Group: React.FC<{ title: string; count: number; alwaysExpanded?: boolean; 
     return (
       <ExpandableSection
         className="pf-v6-u-mt-md"
-        toggleText={`${title} (${plural(count, "package", "packages")})`}
+        toggleText={`${title} (${packageCount(count)})`}
         isExpanded={expanded}
         onToggle={(_event, value) => setExpanded(value)}
       >
@@ -56,9 +57,9 @@ const Group: React.FC<{ title: string; count: number; alwaysExpanded?: boolean; 
 };
 
 const removeReasonText = (reason: PreviewRemove["reason"]) =>
-  reason === "conflict" ? "Conflicts with a package being installed" : "Requested";
+  reason === "conflict" ? _("Conflicts with a package being installed") : _("Requested");
 
-const addReasonText = (reason: PreviewAdd["reason"]) => (reason === "target" ? "Requested" : "Dependency");
+const addReasonText = (reason: PreviewAdd["reason"]) => (reason === "target" ? _("Requested") : _("Dependency"));
 
 export interface AcknowledgementState {
   complete: boolean;
@@ -109,7 +110,7 @@ export const TransactionPreview: React.FC<TransactionPreviewProps> = ({
           {preview.blocked_by.length > 0 ? (
             <List>
               {preview.blocked_by.map(b => (
-                <ListItem key={`${b.target}:${b.depend}`}>{`${b.target} requires ${b.depend}`}</ListItem>
+                <ListItem key={`${b.target}:${b.depend}`}>{_("{target} requires {depend}", { target: b.target, depend: b.depend })}</ListItem>
               ))}
             </List>
           ) : (
@@ -150,113 +151,113 @@ export const PreviewGroups: React.FC<{ add: PreviewAdd[]; remove: PreviewRemove[
 
   return (
     <>
-      <Group title="Beyond your selection" count={pulled.length} alwaysExpanded>
-        <Table aria-label="Beyond your selection" variant="compact">
+      <Group title={_("Beyond your selection")} count={pulled.length} alwaysExpanded>
+        <Table aria-label={_("Beyond your selection")} variant="compact">
           <Thead>
             <Tr>
-              <Th>Package</Th>
-              <Th>Version</Th>
-              <Th>Reason</Th>
-              <Th>Download</Th>
+              <Th>{_("Package")}</Th>
+              <Th>{_("Version")}</Th>
+              <Th>{_("Reason")}</Th>
+              <Th>{_("Download")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {pulled.map(p => (
               <Tr key={p.name}>
-                <Td dataLabel="Package">{p.name}</Td>
-                <Td dataLabel="Version">{p.old_version ? `${p.old_version} → ${p.version}` : p.version}</Td>
-                <Td dataLabel="Reason">{addReasonText(p.reason)}</Td>
-                <Td dataLabel="Download">{formatSize(p.download_size)}</Td>
+                <Td dataLabel={_("Package")}>{p.name}</Td>
+                <Td dataLabel={_("Version")}>{p.old_version ? `${p.old_version} → ${p.version}` : p.version}</Td>
+                <Td dataLabel={_("Reason")}>{addReasonText(p.reason)}</Td>
+                <Td dataLabel={_("Download")}>{formatSize(p.download_size)}</Td>
               </Tr>
             ))}
           </Tbody>
         </Table>
       </Group>
 
-      <Group title="Will be installed" count={installs.length}>
-        <Table aria-label="Will be installed" variant="compact">
+      <Group title={_("Will be installed")} count={installs.length}>
+        <Table aria-label={_("Will be installed")} variant="compact">
           <Thead>
             <Tr>
-              <Th>Package</Th>
-              <Th>Version</Th>
-              <Th>Reason</Th>
-              <Th>Download</Th>
+              <Th>{_("Package")}</Th>
+              <Th>{_("Version")}</Th>
+              <Th>{_("Reason")}</Th>
+              <Th>{_("Download")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {installs.map(p => (
               <Tr key={p.name}>
-                <Td dataLabel="Package">{p.name}</Td>
-                <Td dataLabel="Version">{p.version}</Td>
-                <Td dataLabel="Reason">{addReasonText(p.reason)}</Td>
-                <Td dataLabel="Download">{formatSize(p.download_size)}</Td>
+                <Td dataLabel={_("Package")}>{p.name}</Td>
+                <Td dataLabel={_("Version")}>{p.version}</Td>
+                <Td dataLabel={_("Reason")}>{addReasonText(p.reason)}</Td>
+                <Td dataLabel={_("Download")}>{formatSize(p.download_size)}</Td>
               </Tr>
             ))}
           </Tbody>
         </Table>
       </Group>
 
-      <Group title="Will be upgraded or reinstalled" count={upgrades.length}>
-        <Table aria-label="Will be upgraded or reinstalled" variant="compact">
+      <Group title={_("Will be upgraded or reinstalled")} count={upgrades.length}>
+        <Table aria-label={_("Will be upgraded or reinstalled")} variant="compact">
           <Thead>
             <Tr>
-              <Th>Package</Th>
-              <Th>Version</Th>
-              <Th>Reason</Th>
-              <Th>Download</Th>
+              <Th>{_("Package")}</Th>
+              <Th>{_("Version")}</Th>
+              <Th>{_("Reason")}</Th>
+              <Th>{_("Download")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {upgrades.map(p => (
               <Tr key={p.name}>
-                <Td dataLabel="Package">{p.name}</Td>
-                <Td dataLabel="Version">{`${p.old_version} → ${p.version}`}</Td>
-                <Td dataLabel="Reason">{addReasonText(p.reason)}</Td>
-                <Td dataLabel="Download">{formatSize(p.download_size)}</Td>
+                <Td dataLabel={_("Package")}>{p.name}</Td>
+                <Td dataLabel={_("Version")}>{`${p.old_version} → ${p.version}`}</Td>
+                <Td dataLabel={_("Reason")}>{addReasonText(p.reason)}</Td>
+                <Td dataLabel={_("Download")}>{formatSize(p.download_size)}</Td>
               </Tr>
             ))}
           </Tbody>
         </Table>
       </Group>
 
-      <Group title="Will be removed" count={removals.length}>
-        <Table aria-label="Will be removed" variant="compact">
+      <Group title={_("Will be removed")} count={removals.length}>
+        <Table aria-label={_("Will be removed")} variant="compact">
           <Thead>
             <Tr>
-              <Th>Package</Th>
-              <Th>Version</Th>
-              <Th>Reason</Th>
-              <Th>Size</Th>
+              <Th>{_("Package")}</Th>
+              <Th>{_("Version")}</Th>
+              <Th>{_("Reason")}</Th>
+              <Th>{_("Size")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {removals.map(p => (
               <Tr key={p.name}>
-                <Td dataLabel="Package">{p.name}</Td>
-                <Td dataLabel="Version">{p.version}</Td>
-                <Td dataLabel="Reason">{removeReasonText(p.reason)}</Td>
-                <Td dataLabel="Size">{formatSize(p.installed_size)}</Td>
+                <Td dataLabel={_("Package")}>{p.name}</Td>
+                <Td dataLabel={_("Version")}>{p.version}</Td>
+                <Td dataLabel={_("Reason")}>{removeReasonText(p.reason)}</Td>
+                <Td dataLabel={_("Size")}>{formatSize(p.installed_size)}</Td>
               </Tr>
             ))}
           </Tbody>
         </Table>
       </Group>
 
-      <Group title="Also removed (no longer needed)" count={alsoRemoved.length}>
-        <Table aria-label="Also removed (no longer needed)" variant="compact">
+      <Group title={_("Also removed (no longer needed)")} count={alsoRemoved.length}>
+        <Table aria-label={_("Also removed (no longer needed)")} variant="compact">
           <Thead>
             <Tr>
-              <Th>Package</Th>
-              <Th>Version</Th>
-              <Th>Size</Th>
+              <Th>{_("Package")}</Th>
+              <Th>{_("Version")}</Th>
+              <Th>{_("Size")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {alsoRemoved.map(p => (
               <Tr key={p.name}>
-                <Td dataLabel="Package">{p.name}</Td>
-                <Td dataLabel="Version">{p.version}</Td>
-                <Td dataLabel="Size">{formatSize(p.installed_size)}</Td>
+                <Td dataLabel={_("Package")}>{p.name}</Td>
+                <Td dataLabel={_("Version")}>{p.version}</Td>
+                <Td dataLabel={_("Size")}>{formatSize(p.installed_size)}</Td>
               </Tr>
             ))}
           </Tbody>

@@ -6,6 +6,7 @@ import { parseErrorCode, type ErrorCode } from "../api";
 import { useNavigation, type KeyringContext } from "../contexts/NavigationContext";
 import { LockErrorBody, type LockWaitState } from "./LockErrorBody";
 import { useAnnounce } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 
 const RETRY_LABEL = "Try again";
 const SIGNATURE_TITLE = "Package signature could not be verified";
@@ -51,7 +52,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
   headingLevel,
   code,
   title,
-  lockMessage = "Another package manager operation is in progress. Please wait for it to complete.",
+  lockMessage = _("Another package manager operation is in progress. Please wait for it to complete."),
   className,
   isInline,
   details,
@@ -64,7 +65,10 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
   const [lockState, setLockState] = useState<LockWaitState>("checking");
   const locked = isDbLockError(error, code);
   const signature = !locked && (code ?? parseErrorCode(error)) === "signature_error";
-  const shownTitle = signature ? SIGNATURE_TITLE : locked ? LOCKED_TITLE : title;
+  const signatureTitle = _(SIGNATURE_TITLE);
+  const lockedTitle = _(LOCKED_TITLE);
+  const retryLabel = _(RETRY_LABEL);
+  const shownTitle = signature ? signatureTitle : locked ? lockedTitle : title;
   useFailureAnnouncement(locked || signature ? shownTitle : `${shownTitle}. ${error}`);
 
   if (signature) {
@@ -72,7 +76,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
       <Alert
         component={headingLevel}
         variant="danger"
-        title={SIGNATURE_TITLE}
+        title={signatureTitle}
         className={className}
         isInline={isInline}
         actionLinks={
@@ -84,15 +88,14 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
                 onViewKeyring(signatureOrigin && { ...signatureOrigin, retry: beforeNavigate ? undefined : onRetry });
               }}
             >
-              Open Keyring
+              {_("Open Keyring")}
             </AlertActionLink>
           )
         }
       >
         <p>{error}</p>
         <p>
-          The package or its signing key is not trusted by the local keyring. Refreshing keys or
-          updating archlinux-keyring usually fixes this. Do not disable signature checking.
+          {_("The package or its signing key is not trusted by the local keyring. Refreshing keys or updating archlinux-keyring usually fixes this. Do not disable signature checking.")}
         </p>
         <ErrorDetails details={details} />
       </Alert>
@@ -104,17 +107,17 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
       <Alert
         component={headingLevel}
         variant="warning"
-        title={LOCKED_TITLE}
+        title={lockedTitle}
         className={className}
         isInline={isInline}
-        actionLinks={!RETRY_HIDDEN.has(lockState) && <AlertActionLink onClick={onRetry}>{RETRY_LABEL}</AlertActionLink>}
+        actionLinks={!RETRY_HIDDEN.has(lockState) && <AlertActionLink onClick={onRetry}>{retryLabel}</AlertActionLink>}
       >
         <LockErrorBody
           onRetry={onRetry}
           onAutoRetry={onRetry}
           onCleared={() => {}}
           retryKey={`${title}\n${error}`}
-          retryLabel={RETRY_LABEL}
+          retryLabel={retryLabel}
           onStateChange={setLockState}
         />
         <ErrorDetails details={details} />
@@ -129,7 +132,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
       title={shownTitle}
       className={className}
       isInline={isInline}
-      actionLinks={showRetry && onRetry && <AlertActionLink onClick={onRetry}>{RETRY_LABEL}</AlertActionLink>}
+      actionLinks={showRetry && onRetry && <AlertActionLink onClick={onRetry}>{retryLabel}</AlertActionLink>}
     >
       {locked ? lockMessage : error}
       <ErrorDetails details={details} />

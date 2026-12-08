@@ -2,6 +2,7 @@ import React from "react";
 import { Label, Popover } from "@patternfly/react-core";
 import { ShieldAltIcon } from "@patternfly/react-icons";
 import { PackageSecurityAdvisory } from "../api";
+import { _ } from "../i18n";
 import { severityColor } from "../severity";
 import { NO_FIX_CAVEAT, PartitionedAdvisories, UNOFFERED_FIX_CAVEAT, highestOf } from "../security";
 
@@ -26,8 +27,8 @@ const AdvisoryLine: React.FC<{ advisory: PackageSecurityAdvisory }> = ({ advisor
     </div>
     <div style={subtleText}>
       {advisory.fixed_version
-        ? `fixed in ${advisory.fixed_version}, installed ${advisory.installed_version}`
-        : `filed against ${advisory.affected_version}, installed ${advisory.installed_version}`}
+        ? _("fixed in {fixed}, installed {installed}", { fixed: advisory.fixed_version, installed: advisory.installed_version })
+        : _("filed against {affected}, installed {installed}", { affected: advisory.affected_version, installed: advisory.installed_version })}
     </div>
   </div>
 );
@@ -40,12 +41,12 @@ export const AdvisoryPopover: React.FC<{ partition: PartitionedAdvisories }> = (
   const highest = highestOf(actionable);
   return (
     <Popover
-      headerContent={<>{total} securit{total === 1 ? "y advisory" : "y advisories"}</>}
+      headerContent={total === 1 ? _("{count} security advisory", { count: total }) : _("{count} security advisories", { count: total })}
       bodyContent={
         <div onClick={(e) => e.stopPropagation()}>
           {actionable.length > 0 && (
             <div style={{ marginBottom: "0.75rem" }}>
-              <strong>Fixed by updating</strong>
+              <strong>{_("Fixed by updating")}</strong>
               {actionable.map((a) => (
                 <AdvisoryLine key={a.avg_name} advisory={a} />
               ))}
@@ -53,23 +54,23 @@ export const AdvisoryPopover: React.FC<{ partition: PartitionedAdvisories }> = (
           )}
           {unavailable.length > 0 && (
             <div style={{ marginBottom: "0.75rem" }}>
-              <strong>Fix not offered by the configured repositories</strong>
+              <strong>{_("Fix not offered by the configured repositories")}</strong>
               {unavailable.map((a) => (
                 <AdvisoryLine key={a.avg_name} advisory={a} />
               ))}
               <div style={{ ...subtleText, marginTop: "0.25rem" }}>
-                {UNOFFERED_FIX_CAVEAT}
+                {_(UNOFFERED_FIX_CAVEAT)}
               </div>
             </div>
           )}
           {unfixed.length > 0 && (
             <div>
-              <strong>No fix recorded</strong>
+              <strong>{_("No fix recorded")}</strong>
               {unfixed.map((a) => (
                 <AdvisoryLine key={a.avg_name} advisory={a} />
               ))}
               <div style={{ ...subtleText, marginTop: "0.25rem" }}>
-                {NO_FIX_CAVEAT}
+                {_(NO_FIX_CAVEAT)}
               </div>
             </div>
           )}
@@ -84,7 +85,7 @@ export const AdvisoryPopover: React.FC<{ partition: PartitionedAdvisories }> = (
         style={{ cursor: "pointer" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {highest ? highest.severity : unavailable.length > 0 ? "Fix not offered" : "No fix"}
+        {highest ? _(highest.severity) : unavailable.length > 0 ? _("Fix not offered") : _("No fix")}
         {total > 1 && ` +${total - 1}`}
       </Label>
     </Popover>

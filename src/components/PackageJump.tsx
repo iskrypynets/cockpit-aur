@@ -22,7 +22,7 @@ import {
   type MutationGate,
 } from "../hooks/useMutationGate";
 import type { RouteOptions } from "../hooks/useRoute";
-import { plural } from "../utils";
+import { _ } from "../i18n";
 import { reasonPhrase } from "./packageVerbs";
 
 export interface JumpTab {
@@ -164,26 +164,26 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
     const q = trimmed.toLowerCase();
     const matches = (...words: string[]) => words.some((w) => w.toLowerCase().includes(q));
     if (!verb) {
-      if (commands?.onCheckUpdates && matches("Check for updates", "sync", "refresh")) {
+      if (commands?.onCheckUpdates && matches("Check for updates", "sync", "refresh", _("Check for updates"))) {
         commandItems.push({
           id: "command:check",
           kind: "command",
-          title: "Check for updates",
-          gate: mutationGate("sync the package databases", permission, transaction, "updates"),
+          title: _("Check for updates"),
+          gate: mutationGate(_("sync the package databases"), permission, transaction, "updates"),
           command: { type: "check" },
         });
       }
-      if (commands?.onRankMirrors && matches("Rank mirrors", "mirrorlist")) {
-        commandItems.push({ id: "command:rank", kind: "command", title: "Rank mirrors", command: { type: "rank" } });
+      if (commands?.onRankMirrors && matches("Rank mirrors", "mirrorlist", _("Rank mirrors"))) {
+        commandItems.push({ id: "command:rank", kind: "command", title: _("Rank mirrors"), command: { type: "rank" } });
       }
       const owner = transaction ? transactionOwner(transaction.command) : undefined;
-      if (transaction && owner && matches("View progress", "transaction", "running")) {
+      if (transaction && owner && matches("View progress", "transaction", "running", _("View progress"))) {
         const route = OWNER_ROUTES[owner];
         commandItems.push({
           id: "command:progress",
           kind: "command",
-          title: "View progress",
-          description: `${transactionLabel(transaction)} is running`,
+          title: _("View progress"),
+          description: _("{label} is running", { label: transactionLabel(transaction) }),
           command: { type: "progress", slug: route.slug, options: route.options },
         });
       }
@@ -193,8 +193,8 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
           commandItems.push({
             id: `command:verb:${stub.verb}`,
             kind: "command",
-            title: `${stub.title}…`,
-            description: `Type ${stub.verb} and a package name`,
+            title: `${_(stub.title)}…`,
+            description: _("Type {verb} and a package name", { verb: stub.verb }),
             command: { type: "verb", verb: stub.verb },
           });
         }
@@ -209,9 +209,9 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
           commandItems.push({
             id: `command:reinstall:${p.name}`,
             kind: "command",
-            title: `Reinstall ${p.name}`,
+            title: _("Reinstall {name}", { name: p.name }),
             description: p.version,
-            gate: mutationGate(`reinstall ${p.name}`, permission, transaction),
+            gate: mutationGate(_("reinstall {name}", { name: p.name }), permission, transaction),
             command: { type: "reinstall", name: p.name },
           });
         }
@@ -220,9 +220,9 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
           commandItems.push({
             id: `command:reason:${p.name}`,
             kind: "command",
-            title: `Mark ${p.name} as ${reasonPhrase(reason)}`,
-            description: p.reason === "dependency" ? "Installed as a dependency" : "Installed explicitly",
-            gate: mutationGate(`mark ${p.name} as ${reasonPhrase(reason)}`, permission, transaction),
+            title: _("Mark {name} as {reason}", { name: p.name, reason: reasonPhrase(reason) }),
+            description: p.reason === "dependency" ? _("Installed as a dependency") : _("Installed explicitly"),
+            gate: mutationGate(_("mark {name} as {reason}", { name: p.name, reason: reasonPhrase(reason) }), permission, transaction),
             command: { type: "reason", name: p.name, reason },
           });
         }
@@ -240,8 +240,10 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
   const showMenu = isOpen && trimmed.length >= MIN_QUERY_LENGTH;
   const announcement = current
     ? items.length === 0
-      ? `No matches for ${current.query}`
-      : `${plural(items.length, "match", "matches")} for ${current.query}`
+      ? _("No matches for {query}", { query: current.query })
+      : items.length === 1
+        ? _("{count} match for {query}", { count: items.length, query: current.query })
+        : _("{count} matches for {query}", { count: items.length, query: current.query })
     : "";
 
   const reset = () => {
@@ -335,7 +337,7 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
         description={item.version}
       >
         {item.name}{" "}
-        <Label isCompact>{item.repo ?? "local"}</Label>
+        <Label isCompact>{item.repo ?? _("local")}</Label>
       </MenuItem>
     );
   };
@@ -348,7 +350,7 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
           {group === "error"
             ? <MenuItem isDisabled itemId={`${label}:error`}>{errorText}</MenuItem>
             : group.map((item) => item.kind === "tab"
-              ? <MenuItem key={item.id} itemId={item.id} description="Tab">{item.title}</MenuItem>
+              ? <MenuItem key={item.id} itemId={item.id} description={_("Tab")}>{item.title}</MenuItem>
               : item.kind === "command" ? renderCommand(item) : renderPackage(item))}
         </MenuList>
       </MenuGroup>
@@ -366,19 +368,19 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
     >
       <MenuContent>
         {pending && items.length === 0 && (
-          <MenuList aria-label="Searching">
-            <MenuItem isDisabled itemId="pending"><Spinner size="sm" aria-label="Searching" /></MenuItem>
+          <MenuList aria-label={_("Searching")}>
+            <MenuItem isDisabled itemId="pending"><Spinner size="sm" aria-label={_("Searching")} /></MenuItem>
           </MenuList>
         )}
         {current && items.length === 0 && current.installed !== "error" && current.sync !== "error" && (
-          <MenuList aria-label="No matches">
-            <MenuItem isDisabled itemId="none">No tab or package matches &quot;{current.query}&quot;</MenuItem>
+          <MenuList aria-label={_("No matches")}>
+            <MenuItem isDisabled itemId="none">{_('No tab or package matches "{query}"', { query: current.query })}</MenuItem>
           </MenuList>
         )}
-        {renderGroup("Tabs", tabItems, "")}
-        {renderGroup("Commands", commandItems, "")}
-        {current && renderGroup("Installed", current.installed, "Could not search installed packages")}
-        {current && renderGroup("Repositories", current.sync, "Could not search the repositories")}
+        {renderGroup(_("Tabs"), tabItems, "")}
+        {renderGroup(_("Commands"), commandItems, "")}
+        {current && renderGroup(_("Installed"), current.installed, _("Could not search installed packages"))}
+        {current && renderGroup(_("Repositories"), current.sync, _("Could not search the repositories"))}
       </MenuContent>
     </Menu>
   );
@@ -389,8 +391,8 @@ export const PackageJump: React.FC<PackageJumpProps> = ({ tabs, onNavigate, onIn
         trigger={
           <SearchInput
             ref={fieldRef}
-            aria-label="Go to package or tab"
-            placeholder="Go to package or tab, e.g. linux-lts (/)"
+            aria-label={_("Go to package or tab")}
+            placeholder={_("Go to package or tab, e.g. linux-lts (/)")}
             value={value}
             onChange={(_event, next) => {
               setValue(next);

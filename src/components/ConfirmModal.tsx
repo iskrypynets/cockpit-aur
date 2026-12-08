@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader, ModalVariant } from "@patternfly/react-core";
 import type { MutationGate } from "../hooks/useMutationGate";
+import { _ } from "../i18n";
 import { GatedButton } from "./GatedButton";
 
 export type ConfirmSeverity = "info" | "warning" | "danger";
@@ -35,7 +36,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   commitLabel,
   onConfirm,
   onClose,
-  cancelLabel = "Cancel",
+  cancelLabel = _("Cancel"),
   commitDisabled,
   disabledReason,
   gate,

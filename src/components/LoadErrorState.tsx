@@ -11,6 +11,7 @@ import {
 } from "@patternfly/react-core";
 import { ExclamationCircleIcon } from "@patternfly/react-icons";
 import { BackendError, type ErrorCode } from "../api";
+import { _ } from "../i18n";
 import { isDbLockError, sanitizeErrorMessage } from "../utils";
 import { ErrorDetails } from "./ErrorDetails";
 import { useFailureAnnouncement } from "./ErrorAlert";
@@ -49,10 +50,10 @@ export const LoadErrorState: React.FC<LoadErrorStateProps> = ({
   what, error, code, details, onRetry, action, retryVariant = "primary", headingLevel = "h2",
 }) => {
   const [lockState, setLockState] = useState<LockWaitState>("checking");
-  const title = `Could not load ${what}`;
+  const title = _("Could not load {what}", { what });
   const message = sanitizeErrorMessage(error);
   const locked = isDbLockError(error ?? "", code);
-  useFailureAnnouncement(locked ? `${title}. The package database is locked.` : `${title}. ${message}`);
+  useFailureAnnouncement(locked ? _("{title}. The package database is locked.", { title }) : `${title}. ${message}`);
   const showRetry = !locked || !HOST_RETRY_HIDDEN.has(lockState);
   return (
     <EmptyState
@@ -81,7 +82,7 @@ export const LoadErrorState: React.FC<LoadErrorStateProps> = ({
         <EmptyStateFooter>
           <EmptyStateActions>
             {retryVariant === "secondary" && action}
-            {showRetry && <Button variant={retryVariant} onClick={onRetry}>Try again</Button>}
+            {showRetry && <Button variant={retryVariant} onClick={onRetry}>{_("Try again")}</Button>}
             {retryVariant === "primary" && action}
           </EmptyStateActions>
         </EmptyStateFooter>
@@ -104,7 +105,7 @@ interface RefreshFailedAlertProps {
 export const RefreshFailedAlert: React.FC<RefreshFailedAlertProps> = ({
   what, error, details, onRetry, onClose, className = "pf-v6-u-mb-md",
 }) => {
-  const title = `Could not refresh ${what}`;
+  const title = _("Could not refresh {what}", { what });
   const message = sanitizeErrorMessage(error);
   useFailureAnnouncement(title);
   return (
@@ -113,11 +114,11 @@ export const RefreshFailedAlert: React.FC<RefreshFailedAlertProps> = ({
       isInline
       title={title}
       className={className}
-      actionLinks={<AlertActionLink onClick={onRetry}>Try again</AlertActionLink>}
+      actionLinks={<AlertActionLink onClick={onRetry}>{_("Try again")}</AlertActionLink>}
       actionClose={onClose && <AlertActionCloseButton title={title} onClose={onClose} />}
     >
       <p>{message}</p>
-      <p>What is shown was current at the last successful load.</p>
+      <p>{_("What is shown was current at the last successful load.")}</p>
       <ErrorDetails details={details} />
     </Alert>
   );

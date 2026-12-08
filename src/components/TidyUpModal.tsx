@@ -35,7 +35,7 @@ import { initialProgress, progressPercent, progressValueText, reduceProgress, ty
 import { useAnnounce } from "../contexts/AnnouncerContext";
 import { useBackdropClose } from "../hooks/useBackdropClose";
 import type { MutationGate } from "../hooks/useMutationGate";
-import { plural } from "../utils";
+import { _ } from "../i18n";
 import { GatedButton } from "./GatedButton";
 import { ExpandableLogViewer, LogViewer } from "./LogViewer";
 import { CancellationNotice } from "./CancellationNotice";
@@ -80,21 +80,31 @@ const STOP_COPY: Record<Part, { title: string; body: string }> = {
   },
 };
 
-const cacheFiles = (n: number) => plural(n, "cache file");
-
 function outcomeTitle(results: Partial<Record<Part, PartResult>>): string {
   const all = Object.values(results);
-  if (all.some((r) => r?.status === "failed")) return "Tidy-up failed";
-  if (all.some((r) => r?.status === "stopped" || r?.afterStopRequest)) return "Tidy-up stopped";
-  return "Tidy-up finished";
+  if (all.some((r) => r?.status === "failed")) return _("Tidy-up failed");
+  if (all.some((r) => r?.status === "stopped" || r?.afterStopRequest)) return _("Tidy-up stopped");
+  return _("Tidy-up finished");
 }
 
 export function tidyCommitLabel(orphans: number | null, cacheFileCount: number | null): string {
-  const parts: string[] = [];
-  if (orphans !== null) parts.push(`remove ${plural(orphans, "orphan")}`);
-  if (cacheFileCount !== null) parts.push(`delete up to ${cacheFiles(cacheFileCount)}`);
-  const text = parts.join(" and ");
-  return text ? text[0].toUpperCase() + text.slice(1) : "Tidy up";
+  if (orphans !== null && cacheFileCount !== null) {
+    const o = orphans.toLocaleString();
+    const f = cacheFileCount.toLocaleString();
+    if (orphans === 1 && cacheFileCount === 1) return _("Remove {orphans} orphan and delete up to {files} cache file", { orphans: o, files: f });
+    if (orphans === 1) return _("Remove {orphans} orphan and delete up to {files} cache files", { orphans: o, files: f });
+    if (cacheFileCount === 1) return _("Remove {orphans} orphans and delete up to {files} cache file", { orphans: o, files: f });
+    return _("Remove {orphans} orphans and delete up to {files} cache files", { orphans: o, files: f });
+  }
+  if (orphans !== null) {
+    const o = orphans.toLocaleString();
+    return orphans === 1 ? _("Remove {count} orphan", { count: o }) : _("Remove {count} orphans", { count: o });
+  }
+  if (cacheFileCount !== null) {
+    const f = cacheFileCount.toLocaleString();
+    return cacheFileCount === 1 ? _("Delete up to {count} cache file", { count: f }) : _("Delete up to {count} cache files", { count: f });
+  }
+  return _("Tidy up");
 }
 
 export interface TidyUpModalProps {
@@ -174,13 +184,13 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
         if (dropped) return;
         setOrphanPreview({ status: "ready", preview });
         if (!preview.success) setIncludeOrphans(false);
-        announce(preview.success ? "Preview ready" : "These orphan packages cannot be removed");
+        announce(preview.success ? _("Preview ready") : _("These orphan packages cannot be removed"));
       },
       (ex) => {
         if (dropped) return;
         setOrphanPreview({ status: "error", message: ex instanceof Error ? ex.message : String(ex), details: ex instanceof BackendError ? ex.details : undefined });
         setIncludeOrphans(false);
-        announce("Could not check what orphan removal changes");
+        announce(_("Could not check what orphan removal changes"));
       },
     );
     return () => { dropped = true; controller.abort(); };
@@ -349,19 +359,19 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
 
   const noneChecked = !runOrphans && !runCache;
   const previewPending = orphanPreview?.status === "loading" || (includeCache && cachePreview.status === "loading");
-  const disabledReason = stale ? PREVIEW_STALE_REASON : previewPending
-    ? "Checking what tidy-up changes"
+  const disabledReason = stale ? _(PREVIEW_STALE_REASON) : previewPending
+    ? _("Checking what tidy-up changes")
     : noneChecked
-      ? "Check at least one part"
+      ? _("Check at least one part")
       : runOrphans
         ? acknowledgement?.reason
         : undefined;
   const commitLabel = tidyCommitLabel(runOrphans ? removeCount : null, runCache ? cachePlan.files : null);
 
   const title = phase === "confirm"
-    ? "Tidy up after the upgrade"
+    ? _("Tidy up after the upgrade")
     : phase === "running"
-      ? "Tidying up"
+      ? _("Tidying up")
       : outcomeTitle(results);
 
   const refreshPreviews = () => {
@@ -376,28 +386,28 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
 
   const confirmBody = (
     <>
-      {stale && <Alert variant="warning" isInline title={PREVIEW_STALE_REASON}>
-        <Button variant="link" isInline onClick={refreshPreviews}>Refresh preview</Button>
+      {stale && <Alert variant="warning" isInline title={_(PREVIEW_STALE_REASON)}>
+        <Button variant="link" isInline onClick={refreshPreviews}>{_("Refresh preview")}</Button>
       </Alert>}
-      <Content component={ContentVariants.p}>Nothing is changed until you confirm. Uncheck a part to leave it out.</Content>
+      <Content component={ContentVariants.p}>{_("Nothing is changed until you confirm. Uncheck a part to leave it out.")}</Content>
       {orphans.length > 0 && (
-        <section className="pf-v6-u-mt-md" aria-label="Orphan packages">
+        <section className="pf-v6-u-mt-md" aria-label={_("Orphan packages")}>
           <Checkbox
             id={`${titleId}-orphans`}
-            label={<strong>Remove {plural(removeCount, "orphan package")}</strong>}
+            label={<strong>{removeCount === 1 ? _("Remove {count} orphan package", { count: removeCount }) : _("Remove {count} orphan packages", { count: removeCount })}</strong>}
             isChecked={runOrphans}
             isDisabled={!orphanAvailable}
             onChange={(_event, checked) => setIncludeOrphans(checked)}
-            description={orphanPreview?.status === "loading" ? undefined : "Packages the upgrade left that nothing depends on."}
+            description={orphanPreview?.status === "loading" ? undefined : _("Packages the upgrade left that nothing depends on.")}
           />
           <div className="pf-v6-u-ml-lg">
             {orphanPreview?.status === "loading" && (
               <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">
-                <Spinner size="sm" aria-hidden /> Checking what will be removed…
+                <Spinner size="sm" aria-hidden /> {_("Checking what will be removed…")}
               </Content>
             )}
             {orphanPreview?.status === "error" && (
-              <Alert component="h2" variant="danger" isInline title="Could not check what orphan removal changes" className="pf-v6-u-mt-sm" actionLinks={<Button variant="link" isInline onClick={refreshPreviews}>Retry preview</Button>}>
+              <Alert component="h2" variant="danger" isInline title={_("Could not check what orphan removal changes")} className="pf-v6-u-mt-sm" actionLinks={<Button variant="link" isInline onClick={refreshPreviews}>{_("Retry preview")}</Button>}>
                 {orphanPreview.message}
                 <ErrorDetails details={orphanPreview.details} />
               </Alert>
@@ -405,7 +415,7 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
             {preview && (runOrphans || !preview.success) && (
               <TransactionPreview
                 preview={preview}
-                failureTitle="Cannot remove these orphan packages"
+                failureTitle={_("Cannot remove these orphan packages")}
                 onAcknowledgedChange={setAcknowledgement}
                 beforeNavigate={close}
               />
@@ -413,23 +423,25 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
           </div>
         </section>
       )}
-      {cachePreview.status === "loading" && <Content component={ContentVariants.p}><Spinner size="sm" aria-hidden /> Checking cache cleanup…</Content>}
-      {cachePreview.status === "error" && <Alert component="h2" variant="danger" isInline title="Could not preview cache cleanup" actionLinks={<Button variant="link" isInline onClick={refreshPreviews}>Retry preview</Button>}>
+      {cachePreview.status === "loading" && <Content component={ContentVariants.p}><Spinner size="sm" aria-hidden /> {_("Checking cache cleanup…")}</Content>}
+      {cachePreview.status === "error" && <Alert component="h2" variant="danger" isInline title={_("Could not preview cache cleanup")} actionLinks={<Button variant="link" isInline onClick={refreshPreviews}>{_("Retry preview")}</Button>}>
         {cachePreview.message}<ErrorDetails details={cachePreview.details} />
       </Alert>}
       {cacheAvailable && (
-        <section className="pf-v6-u-mt-lg" aria-label="Package cache">
+        <section className="pf-v6-u-mt-lg" aria-label={_("Package cache")}>
           <Checkbox
             id={`${titleId}-cache`}
             label={
               <strong>
-                Delete up to {plural(cachePlan.files, "old cache file")}, keeping {plural(DEFAULT_KEEP_VERSIONS, "version")} ({formatSize(cachePlan.bytes)})
+                {cachePlan.files === 1
+                  ? _("Delete up to {files} old cache file, keeping {versions} versions ({size})", { files: cachePlan.files, versions: DEFAULT_KEEP_VERSIONS, size: formatSize(cachePlan.bytes) })
+                  : _("Delete up to {files} old cache files, keeping {versions} versions ({size})", { files: cachePlan.files, versions: DEFAULT_KEEP_VERSIONS, size: formatSize(cachePlan.bytes) })}
               </strong>
             }
             isChecked={includeCache && cacheAvailable}
             isDisabled={cachePreview.status === "error"}
             onChange={(_event, checked) => setIncludeCache(checked)}
-            description={`The ${DEFAULT_KEEP_VERSIONS} newest versions of each cached package stay, so a downgrade from the cache remains possible.`}
+            description={_("The {count} newest versions of each cached package stay, so a downgrade from the cache remains possible.", { count: DEFAULT_KEEP_VERSIONS })}
           />
         </section>
       )}
@@ -442,18 +454,18 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
     <>
       {runOrphans && runCache && (
         <Content component={ContentVariants.p}>
-          Step {current === "orphans" ? 1 : 2} of 2: {PART_NAME[current]}
+          {_("Step {step} of 2: {name}", { step: current === "orphans" ? 1 : 2, name: _(PART_NAME[current]) })}
         </Content>
       )}
       {stopAsked && (
-        <Alert component="h2" variant="warning" isInline id={questionId} title={STOP_COPY[current].title} className="pf-v6-u-mb-md">
-          <Content component={ContentVariants.p}>{STOP_COPY[current].body}</Content>
+        <Alert component="h2" variant="warning" isInline id={questionId} title={_(STOP_COPY[current].title)} className="pf-v6-u-mb-md">
+          <Content component={ContentVariants.p}>{_(STOP_COPY[current].body)}</Content>
           <Flex spaceItems={{ default: "spaceItemsSm" }}>
             <Button variant="danger" onClick={() => answerStop(true)} aria-describedby={questionId}>
-              {current === "orphans" ? "Stop removing orphan packages" : "Stop cleaning the cache"}
+              {current === "orphans" ? _("Stop removing orphan packages") : _("Stop cleaning the cache")}
             </Button>
             <Button variant="link" ref={keepRunningRef} onClick={() => answerStop(false)} aria-describedby={questionId}>
-              Keep running
+              {_("Keep running")}
             </Button>
           </Flex>
         </Alert>
@@ -467,34 +479,36 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
       {current === "orphans" ? (
         orphanPercent === undefined ? (
           <Content component={ContentVariants.p}>
-            <Spinner size="md" aria-hidden /> Removing orphan packages…
+            <Spinner size="md" aria-hidden /> {_("Removing orphan packages…")}
           </Content>
         ) : (
           <Progress
             value={orphanPercent}
-            title="Removing orphan packages"
+            title={_("Removing orphan packages")}
             measureLocation={ProgressMeasureLocation.outside}
             valueText={progressValueText(orphanProgress)}
           />
         )
       ) : cachePercent === undefined ? (
         <Content component={ContentVariants.p}>
-          <Spinner size="md" aria-hidden /> Cleaning the cache…
+          <Spinner size="md" aria-hidden /> {_("Cleaning the cache…")}
         </Content>
       ) : (
         <Progress
           value={cachePercent}
-          title="Deleting old cache files"
+          title={_("Deleting old cache files")}
           measureLocation={ProgressMeasureLocation.outside}
-          valueText={`${cacheCount!.current.toLocaleString()} of ${plural(cacheCount!.total, "file")}`}
+          valueText={cacheCount!.total === 1
+            ? _("{current} of {total} file", { current: cacheCount!.current.toLocaleString(), total: cacheCount!.total })
+            : _("{current} of {total} files", { current: cacheCount!.current.toLocaleString(), total: cacheCount!.total })}
         />
       )}
       <ExpandableLogViewer
         log={logs[current]}
-        placeholder="Starting…"
+        placeholder={_("Starting…")}
         isExpanded={logExpanded}
         onToggle={setLogExpanded}
-        aria-label={`${PART_NAME[current]} output`}
+        aria-label={_("{name} output", { name: _(PART_NAME[current]) })}
       />
     </>
   );
@@ -502,19 +516,23 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
   const resultLine = (part: Part, result: PartResult): React.ReactNode => {
     if (part === "orphans") {
       switch (result.status) {
-        case "success": return `Removed ${plural(removeCount, "orphan package")}.`;
-        case "stopped": return "Orphan removal stopped.";
-        case "failed": return "Orphan removal failed.";
+        case "success": return removeCount === 1
+          ? _("Removed {count} orphan package.", { count: removeCount })
+          : _("Removed {count} orphan packages.", { count: removeCount });
+        case "stopped": return _("Orphan removal stopped.");
+        case "failed": return _("Orphan removal failed.");
         case "skipped": return null;
       }
     }
     switch (result.status) {
-      case "success": return `Deleted old cache files, keeping ${plural(DEFAULT_KEEP_VERSIONS, "version")} of each package.`;
-      case "stopped": return "Cache clean stopped.";
-      case "failed": return "Cache clean failed.";
+      case "success": return _("Deleted old cache files, keeping {count} versions of each package.", { count: DEFAULT_KEEP_VERSIONS });
+      case "stopped": return _("Cache clean stopped.");
+      case "failed": return _("Cache clean failed.");
       case "skipped":
-        if (result.afterStopRequest) return "The cache clean did not start because you stopped the tidy-up.";
-        return `The cache clean did not start because orphan removal ${results.orphans?.status === "stopped" ? "was stopped" : "failed"}.`;
+        if (result.afterStopRequest) return _("The cache clean did not start because you stopped the tidy-up.");
+        return results.orphans?.status === "stopped"
+          ? _("The cache clean did not start because orphan removal was stopped.")
+          : _("The cache clean did not start because orphan removal failed.");
     }
   };
 
@@ -525,15 +543,15 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
         if (!result) return null;
         const variant = result.status === "success" ? "success" : result.status === "failed" ? "danger" : "info";
         return (
-          <section key={part} className="pf-v6-u-mb-md" aria-label={PART_NAME[part]}>
+          <section key={part} className="pf-v6-u-mb-md" aria-label={_(PART_NAME[part])}>
             <Alert component="h2" variant={variant} isInline isPlain title={resultLine(part, result)}>
               {result.message}
               <ErrorDetails details={result.details} />
             </Alert>
             {logs[part] && (
               <>
-                <Title headingLevel="h3" size="md" className="pf-v6-u-mt-sm">{PART_NAME[part]} output</Title>
-                <LogViewer log={logs[part]} aria-label={`${PART_NAME[part]} output`} />
+                <Title headingLevel="h3" size="md" className="pf-v6-u-mt-sm">{_("{name} output", { name: _(PART_NAME[part]) })}</Title>
+                <LogViewer log={logs[part]} aria-label={_("{name} output", { name: _(PART_NAME[part]) })} />
               </>
             )}
           </section>
@@ -562,7 +580,7 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
             >
               {commitLabel}
             </GatedButton>
-            <Button variant="link" onClick={close}>Cancel</Button>
+            <Button variant="link" onClick={close}>{_("Cancel")}</Button>
           </>
         )}
         {phase === "running" && (
@@ -573,10 +591,10 @@ export const TidyUpModal: React.FC<TidyUpModalProps> = ({ onClose, orphans: init
             isAriaDisabled={stopping || stopAsked}
             isLoading={stopping}
           >
-            {stopping ? "Stopping…" : "Stop"}
+            {stopping ? _("Stopping…") : _("Stop")}
           </Button>
         )}
-        {phase === "done" && <Button variant="primary" ref={closeButtonRef} onClick={close}>Close</Button>}
+        {phase === "done" && <Button variant="primary" ref={closeButtonRef} onClick={close}>{_("Close")}</Button>}
       </ModalFooter>
     </Modal>
   );

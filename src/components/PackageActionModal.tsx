@@ -43,6 +43,7 @@ import {
 } from "../api";
 import { useAnnounce } from "../contexts/AnnouncerContext";
 import { useNavigation } from "../contexts/NavigationContext";
+import { _ } from "../i18n";
 import { sanitizeErrorMessage } from "../utils";
 import { initialProgress, progressPercent, progressValueText, ProgressPlan } from "../progress";
 import { RunSession, useRunInBackground, useRunSnapshot, type RunStatus } from "./TransactionHost";
@@ -110,7 +111,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
   config,
 }) => {
   const permission = useAdminPermission();
-  const commitGate = useMutationGate(`${config.verb.toLowerCase()} packages`, { permission });
+  const commitGate = useMutationGate(_(`${config.verb.toLowerCase()} packages`), { permission });
   const [localState, setState] = useState<ModalState>(config.preview ? "previewing" : "confirm");
   const [session, setSession] = useState<RunSession | null>(initialSession ?? null);
   const run = useRunSnapshot(session);
@@ -193,7 +194,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
         if (request !== previewRequestRef.current) return;
         setPreview(result);
         setState("confirm");
-        announce(`Preview ready: ${result.success ? previewSummary(result) : config.failureTitle(packageName)}`);
+        announce(_("Preview ready: {summary}", { summary: result.success ? previewSummary(result) : config.failureTitle(packageName) }));
       },
       (ex) => {
         if (request !== previewRequestRef.current) return;
@@ -203,7 +204,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
           details: ex instanceof BackendError ? ex.details : undefined,
         });
         setState("confirm");
-        announce("Could not check what will change");
+        announce(_("Could not check what will change"));
       }
     );
   }, [config, packageName, packageRepository, packageVersion, announce, resetStale]);
@@ -279,7 +280,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
     if (commitGate.blocked || checkingUpdates || acknowledgement?.complete === false || stale) return;
     setConfirmingStop(false);
     setIsDetailsExpanded(true);
-    const next = new RunSession(`${config.verb} ${packageName}`);
+    const next = new RunSession(_(`${config.verb} {name}`, { name: packageName }));
     handedOffRef.current = false;
     setSession(next);
     next.start((callbacks) => {
@@ -350,11 +351,11 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
       </Content>
       {config.warnPendingUpdates && updateCheck && (
         "error" in updateCheck ? (
-          <Alert component="h2" variant="warning" isInline title="Could not check pending updates">{updateCheck.error}</Alert>
+          <Alert component="h2" variant="warning" isInline title={_("Could not check pending updates")}>{updateCheck.error}</Alert>
         ) : updateCheck.count > 0 && (
-          <Alert component="h2" variant="warning" isInline title="Updates are pending"
-            actionLinks={onViewUpdates && <AlertActionLink onClick={() => { handleClose(); onViewUpdates(); }}>View updates</AlertActionLink>}>
-            Installing from newer package databases without a full upgrade can break dependencies. Upgrade the system first.
+          <Alert component="h2" variant="warning" isInline title={_("Updates are pending")}
+            actionLinks={onViewUpdates && <AlertActionLink onClick={() => { handleClose(); onViewUpdates(); }}>{_("View updates")}</AlertActionLink>}>
+            {_("Installing from newer package databases without a full upgrade can break dependencies. Upgrade the system first.")}
           </Alert>
         )
       )}
@@ -368,8 +369,8 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
           <>
             {prompt}
             <Content className="pf-v6-u-mt-md">
-              <Spinner size="md" aria-label="Checking what will change" />
-              {showPreviewText && " Checking what will change…"}
+              <Spinner size="md" aria-label={_("Checking what will change")} />
+              {showPreviewText && ` ${_("Checking what will change…")}`}
             </Content>
           </>
         );
@@ -384,7 +385,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
                   error={previewError.message}
                   code={previewError.code}
                   details={previewError.details}
-                  title="Could not check what will change"
+                  title={_("Could not check what will change")}
                   beforeNavigate={handleClose}
                   onRetry={startPreview}
                   signatureOrigin={config.keyringOrigin && { origin: config.keyringOrigin, target: packageName }}
@@ -414,10 +415,10 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
                 variant="warning"
                 isInline
                 id={stopQuestionId}
-                title={`Stop ${config.stopVerb} ${packageName}?`}
+                title={_(`Stop ${config.stopVerb} {name}?`, { name: packageName })}
                 className="pf-v6-u-mb-md"
               >
-                The transaction is stopped before packages are committed. Once the commit step starts it cannot be stopped.
+                {_("The transaction is stopped before packages are committed. Once the commit step starts it cannot be stopped.")}
               </Alert>
             )}
             {state === "cancelling" && (
@@ -426,8 +427,8 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
             <Content className="pf-v6-u-mb-sm">
               <strong>
                 {state === "cancelling"
-                  ? "Cancelling…"
-                  : progress.value === undefined ? `${config.runningText} ${packageName}` : progress.phaseLabel}
+                  ? _("Cancelling…")
+                  : progress.value === undefined ? _(`${config.runningText} {name}`, { name: packageName }) : progress.phaseLabel}
               </strong>
               {progress.item && (
                 <span style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
@@ -440,12 +441,12 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
               value={value}
               helperText={progress.stepLabel}
               measureLocation={value !== undefined ? ProgressMeasureLocation.outside : ProgressMeasureLocation.none}
-              aria-label={`${config.verb} progress`}
+              aria-label={_(`${config.verb} progress`)}
               valueText={progressValueText(progress)}
             />
             <ExpandableLogViewer
               log={log}
-              placeholder="Starting…"
+              placeholder={_("Starting…")}
               isExpanded={isDetailsExpanded}
               onToggle={setIsDetailsExpanded}
             />
@@ -458,7 +459,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
           <EmptyState
             headingLevel="h2"
             icon={CheckCircleIcon}
-            titleText={finishedAfterCancel ? "The transaction finished before it could be stopped" : config.successTitle}
+            titleText={finishedAfterCancel ? _("The transaction finished before it could be stopped") : _(config.successTitle)}
           >
             <EmptyStateBody>
               {config.successText(packageName)}
@@ -469,17 +470,17 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
       case "stopped":
         return (
           <>
-            <Alert component="h2" variant="custom" isInline title="Stopped" className="pf-v6-u-mb-md">
+            <Alert component="h2" variant="custom" isInline title={_("Stopped")} className="pf-v6-u-mb-md">
               {sanitizeErrorMessage(error)}
             </Alert>
             {staleLock && (
-              <Alert component="h2" variant="warning" isInline title="Database is locked" className="pf-v6-u-mb-md">
+              <Alert component="h2" variant="warning" isInline title={_("Database is locked")} className="pf-v6-u-mb-md">
                 <LockErrorBody onRetry={restart} onAutoRetry={() => setStaleLock(false)} onCleared={() => {}} />
               </Alert>
             )}
             <ExpandableLogViewer
               log={log}
-              placeholder="No output"
+              placeholder={_("No output")}
               isExpanded={isDetailsExpanded}
               onToggle={setIsDetailsExpanded}
             />
@@ -493,7 +494,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
               error={sanitizeErrorMessage(error)}
               code={errorCode}
               details={errorDetails}
-              title={`${config.verb} failed`}
+              title={_(`${config.verb} failed`)}
               className="pf-v6-u-mb-md"
               beforeNavigate={handleClose}
               onRetry={restart}
@@ -501,7 +502,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
             />
             <ExpandableLogViewer
               log={log}
-              placeholder="No output"
+              placeholder={_("No output")}
               isExpanded={isDetailsExpanded}
               onToggle={setIsDetailsExpanded}
             />
@@ -518,7 +519,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
       case "previewing":
         return (
           <Button variant="link" onClick={handleClose}>
-            Cancel
+            {_("Cancel")}
           </Button>
         );
 
@@ -527,11 +528,11 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
           return (
             <>
               <Button variant="primary" onClick={handleClose}>
-                Close
+                {_("Close")}
               </Button>
               {onViewDependencies && (
                 <Button variant="link" onClick={handleViewDependents}>
-                  View dependents
+                  {_("View dependents")}
                 </Button>
               )}
             </>
@@ -541,10 +542,10 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
           return (
             <>
               <Button variant="primary" onClick={startPreview}>
-                Check again
+                {_("Check again")}
               </Button>
               <Button variant="link" onClick={handleClose}>
-                Close
+                {_("Close")}
               </Button>
             </>
           );
@@ -554,17 +555,17 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
             <GatedButton
               variant={config.confirmVariant}
               onClick={handleConfirm}
-              disabledReason={commitGate.reason ?? (checkingUpdates ? "Checking pending updates…" : stale ? PREVIEW_STALE_REASON : acknowledgement?.reason)}
+              disabledReason={commitGate.reason ?? (checkingUpdates ? _("Checking pending updates…") : stale ? _(PREVIEW_STALE_REASON) : acknowledgement?.reason)}
             >
               {config.confirmLabel(packageName, preview ? config.dependencyCount(preview) : 0)}
             </GatedButton>
             {stale && (
               <Button variant="secondary" onClick={startPreview}>
-                Refresh preview
+                {_("Refresh preview")}
               </Button>
             )}
             <Button variant="link" onClick={handleClose}>
-              Cancel
+              {_("Cancel")}
             </Button>
           </>
         );
@@ -573,21 +574,21 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
         return stopAsked ? (
           <>
             <Button variant="danger" onClick={handleStop} aria-describedby={stopQuestionId}>
-              {`Stop ${config.stopVerb} ${packageName}`}
+              {_(`Stop ${config.stopVerb} {name}`, { name: packageName })}
             </Button>
             <Button variant="link" onClick={handleKeepRunning} ref={keepRunningRef} aria-describedby={stopQuestionId}>
-              Keep running
+              {_("Keep running")}
             </Button>
           </>
         ) : (
           <>
             {runInBackground && (
               <Button variant="secondary" onClick={handleRunInBackground}>
-                Run in background
+                {_("Run in background")}
               </Button>
             )}
             <Button variant="secondary" onClick={handleStopRequest} ref={cancelButtonRef}>
-              Cancel
+              {_("Cancel")}
             </Button>
           </>
         );
@@ -595,7 +596,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
       case "cancelling":
         return (
           <Button variant="secondary" isAriaDisabled isLoading ref={cancellingRef}>
-            Cancelling…
+            {_("Cancelling…")}
           </Button>
         );
 
@@ -603,7 +604,7 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
       case "stopped":
         return (
           <Button variant="primary" onClick={handleClose} ref={terminalFocusRef}>
-            Close
+            {_("Close")}
           </Button>
         );
 
@@ -611,10 +612,10 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
         return (
           <>
             <Button variant="primary" onClick={restart} ref={terminalFocusRef}>
-              Try again
+              {_("Try again")}
             </Button>
             <Button variant="link" onClick={handleClose}>
-              Close
+              {_("Close")}
             </Button>
           </>
         );
@@ -632,30 +633,32 @@ export const PackageActionModal: React.FC<PackageActionModalProps & { config: Ac
       onEscapePress={dismissable ? undefined : () => {}}
       aria-labelledby={titleId}
     >
-      <ModalHeader title={`${config.verb} ${packageName}`} labelId={titleId} />
+      <ModalHeader title={_(`${config.verb} {name}`, { name: packageName })} labelId={titleId} />
       <ModalBody>{renderContent()}</ModalBody>
       <ModalFooter>{renderFooter()}</ModalFooter>
     </Modal>
   );
 };
 
-const withDependencies = (n: number) =>
-  n === 0 ? "" : ` and ${n} ${n === 1 ? "dependency" : "dependencies"}`;
-
 export const installConfig: ActionConfig = {
   warnPendingUpdates: true,
   verb: "Install",
-  confirmPrompt: (pkg) => <>Install <strong>{pkg}</strong>?</>,
-  confirmLabel: (pkg, dependencies = 0) => `Install ${pkg}${withDependencies(dependencies)}`,
+  confirmPrompt: (pkg) => <>{_("Install")} <strong>{pkg}</strong>?</>,
+  confirmLabel: (pkg, dependencies = 0) =>
+    dependencies === 0
+      ? _("Install {name}", { name: pkg })
+      : dependencies === 1
+        ? _("Install {name} and {count} dependency", { name: pkg, count: dependencies })
+        : _("Install {name} and {count} dependencies", { name: pkg, count: dependencies }),
   preview: previewInstall,
   keyringOrigin: "install",
   dependencyCount: (p) => p.add.filter((a) => a.reason === "dependency").length,
-  failureTitle: (pkg) => `Cannot install ${pkg}`,
+  failureTitle: (pkg) => _("Cannot install {name}", { name: pkg }),
   confirmVariant: "primary",
   runningText: "Installing",
   stopVerb: "installing",
   successTitle: "Package installed",
-  successText: (pkg) => `${pkg} has been installed.`,
+  successText: (pkg) => _("{name} has been installed.", { name: pkg }),
   run: installPackage,
 };
 
@@ -663,37 +666,52 @@ export const reinstallConfig: ActionConfig = {
   ...installConfig,
   reinstall: true,
   verb: "Reinstall",
-  confirmPrompt: (pkg) => <>Reinstall <strong>{pkg}</strong>?</>,
-  confirmLabel: (pkg, dependencies = 0) => `Reinstall ${pkg}${withDependencies(dependencies)}`,
-  failureTitle: (pkg) => `Cannot reinstall ${pkg}`,
+  confirmPrompt: (pkg) => <>{_("Reinstall")} <strong>{pkg}</strong>?</>,
+  confirmLabel: (pkg, dependencies = 0) =>
+    dependencies === 0
+      ? _("Reinstall {name}", { name: pkg })
+      : dependencies === 1
+        ? _("Reinstall {name} and {count} dependency", { name: pkg, count: dependencies })
+        : _("Reinstall {name} and {count} dependencies", { name: pkg, count: dependencies }),
+  failureTitle: (pkg) => _("Cannot reinstall {name}", { name: pkg }),
   runningText: "Reinstalling",
   stopVerb: "reinstalling",
   successTitle: "Package reinstalled",
-  successText: (pkg) => `${pkg} has been reinstalled.`,
+  successText: (pkg) => _("{name} has been reinstalled.", { name: pkg }),
 };
 
 const removedDependencies = (p: PreviewData) => p.remove.filter((r) => r.reason === "dependency").length;
 
 export const uninstallConfig: ActionConfig = {
   verb: "Remove",
-  confirmPrompt: (pkg, preview) => (
-    <>
-      Removes <strong>{pkg}</strong>
-      {preview
-        ? removedDependencies(preview) > 0 && `${withDependencies(removedDependencies(preview))} that nothing else needs`
-        : " and any dependencies that nothing else needs"}
-      . Modified configuration files under /etc are kept as .pacsave files.
-    </>
-  ),
-  confirmLabel: (pkg, dependencies = 0) => `Remove ${pkg}${withDependencies(dependencies)}`,
+  confirmPrompt: (pkg, preview) => {
+    const depCount = preview ? removedDependencies(preview) : null;
+    return (
+      <>
+        {_("Removes")} <strong>{pkg}</strong>
+        {depCount !== null
+          ? (depCount > 0 && (depCount === 1
+            ? ` ${_("and {count} dependency that nothing else needs", { count: depCount })}`
+            : ` ${_("and {count} dependencies that nothing else needs", { count: depCount })}`))
+          : ` ${_("and any dependencies that nothing else needs")}`}
+        . {_("Modified configuration files under /etc are kept as .pacsave files.")}
+      </>
+    );
+  },
+  confirmLabel: (pkg, dependencies = 0) =>
+    dependencies === 0
+      ? _("Remove {name}", { name: pkg })
+      : dependencies === 1
+        ? _("Remove {name} and {count} dependency", { name: pkg, count: dependencies })
+        : _("Remove {name} and {count} dependencies", { name: pkg, count: dependencies }),
   preview: previewRemove,
   dependencyCount: removedDependencies,
   blockedByDependents: true,
-  failureTitle: (pkg) => `Cannot remove ${pkg}`,
+  failureTitle: (pkg) => _("Cannot remove {name}", { name: pkg }),
   confirmVariant: "danger",
   runningText: "Removing",
   stopVerb: "removing",
   successTitle: "Package removed",
-  successText: (pkg) => `${pkg} has been removed.`,
+  successText: (pkg) => _("{name} has been removed.", { name: pkg }),
   run: removePackage,
 };

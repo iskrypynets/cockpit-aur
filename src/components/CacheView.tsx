@@ -67,6 +67,7 @@ import { LoadErrorState, toLoadFailure, type LoadFailure } from "./LoadErrorStat
 import { DEFAULT_KEEP_VERSIONS, keepFreeing, type CleanupProjection } from "../cacheProjection";
 import { formatAtLeast } from "./TransactionRisks";
 import { RowSelectCell } from "./RowSelectCell";
+import { _ } from "../i18n";
 
 function cacheSelection(all: boolean, names: ReadonlySet<string>): CacheSelection {
   if (all && names.size === 0) return { mode: "all" };
@@ -176,7 +177,7 @@ export const CacheView: React.FC<CacheViewProps> = ({
   const canAdminister = useAdminPermission();
   const { onViewOrphans } = useNavigation();
   const announce = useAnnounce();
-  const cleanGate = useMutationGate("clean the package cache", { permission: canAdminister });
+  const cleanGate = useMutationGate(_("clean the package cache"), { permission: canAdminister });
 
   const { activeSortKey, activeSortDirection, getSortParams } = useSortableTable({
     columns: { name: 0, version: 1, size: 2 },
@@ -245,10 +246,10 @@ export const CacheView: React.FC<CacheViewProps> = ({
     if (!next) return;
     const verdict = spaceVerdict(next);
     announce(verdict.kind === "enough"
-      ? "Enough space is free now"
+      ? _("Enough space is free now")
       : verdict.kind === "short"
-        ? `${formatAtLeast(verdict.required - verdict.free)} still needed on ${next.need.mount}`
-        : `Deleted ${formatSize(next.deleted)} of cache files`);
+        ? _("{amount} still needed on {mount}", { amount: formatAtLeast(verdict.required - verdict.free), mount: next.need.mount })
+        : _("Deleted {size} of cache files", { size: formatSize(next.deleted) }));
   };
 
   useEffect(() => {
@@ -433,8 +434,8 @@ export const CacheView: React.FC<CacheViewProps> = ({
   const areAllSelected = selection.all && selection.names.size === 0;
   const areSomeSelected = hasSelection && !areAllSelected;
   const selectionSummary = areAllSelected ? null : selection.all
-    ? "All packages except those deselected, including other pages"
-    : `${plural(selection.names.size, "package")} selected across all pages`;
+    ? _("All packages except those deselected, including other pages")
+    : _("{packages} selected across all pages", { packages: plural(selection.names.size, "package") });
   const togglePackageSelection = (name: string) => setSelected(previous => {
     const names = new Set(previous.mode === "all" ? [] : previous.names);
     if (names.has(name)) names.delete(name); else names.add(name);
@@ -472,11 +473,11 @@ export const CacheView: React.FC<CacheViewProps> = ({
   useEffect(() => {
     if (!projected || !announceProjectionRef.current) return;
     announceProjectionRef.current = false;
-    announce(projected.files > 0 ? `Frees up to ${formatSize(projected.bytes)} (${filesLabel(projected.files)})`
-      : "Nothing to delete at this setting.");
+    announce(projected.files > 0 ? _("Frees up to {size} ({files})", { size: formatSize(projected.bytes), files: filesLabel(projected.files) })
+      : _("Nothing to delete at this setting."));
   }, [projected, announce]);
   useResultAnnouncement(
-    cacheData?.total === 0 ? `No cached packages match ${searchFilter}` : plural(cacheData?.total ?? 0, "cached package"),
+    cacheData?.total === 0 ? _("No cached packages match {query}", { query: searchFilter }) : plural(cacheData?.total ?? 0, "cached package"),
     loadedFilter === null ? "" : debouncedFilter === searchFilter && loadedFilter === searchFilter && !loading ? searchFilter : null,
   );
 
@@ -484,7 +485,7 @@ export const CacheView: React.FC<CacheViewProps> = ({
   const verdict = check ? spaceVerdict(check) : null;
   const enoughFree = verdict?.kind === "enough";
   const resumeAsPrimary = state === "success" && enoughFree && !!onBackToUpgrade;
-  const resumeGate = useMutationGate("upgrade packages", { permission: canAdminister });
+  const resumeGate = useMutationGate(_("upgrade packages"), { permission: canAdminister });
   const resumeButtonRef = useRef<React.ComponentRef<"button">>(null);
   const resumeWasPrimaryRef = useRef(false);
   useEffect(() => {
@@ -492,10 +493,9 @@ export const CacheView: React.FC<CacheViewProps> = ({
     resumeWasPrimaryRef.current = resumeAsPrimary;
   }, [resumeAsPrimary]);
 
-  const blocked = onBackToUpgrade ? "upgrade" : "transaction";
   const recheck = onBackToUpgrade
-    ? "Back to upgrade checks the space again before anything is installed."
-    : "Start it again once there is room; it checks the space again before anything changes.";
+    ? _("Back to upgrade checks the space again before anything is installed.")
+    : _("Start it again once there is room; it checks the space again before anything changes.");
   const showResumeLink = !!onBackToUpgrade && !resumeAsPrimary;
   const showReviewOrphans = !!upgradeNeed?.holds_cache && !!onViewOrphans && !enoughFree;
   const cleanButtonRef = useRef<React.ComponentRef<"button">>(null);
@@ -513,11 +513,18 @@ export const CacheView: React.FC<CacheViewProps> = ({
     if (preset !== null) return { keep: preset, frees: advice.values.get(preset)!.bytes, isSet: false };
     return { keep: null, frees: advice.values.get(1)?.bytes ?? 0, isSet: false };
   })();
-  const ofSelection = areAllSelected ? "" : " of the selected packages";
   const keepSentence = keepAdvice
     ? keepAdvice.keep === null
-      ? `Even keeping 1 version${ofSelection} frees only ${formatSize(keepAdvice.frees)}.`
-      : `Keeping ${plural(keepAdvice.keep, "version")}${ofSelection} frees ${formatSize(keepAdvice.frees)}, enough for the ${blocked}.`
+      ? areAllSelected
+        ? _("Even keeping 1 version frees only {size}.", { size: formatSize(keepAdvice.frees) })
+        : _("Even keeping 1 version of the selected packages frees only {size}.", { size: formatSize(keepAdvice.frees) })
+      : areAllSelected
+        ? onBackToUpgrade
+          ? _("Keeping {versions} frees {size}, enough for the upgrade.", { versions: plural(keepAdvice.keep, "version"), size: formatSize(keepAdvice.frees) })
+          : _("Keeping {versions} frees {size}, enough for the transaction.", { versions: plural(keepAdvice.keep, "version"), size: formatSize(keepAdvice.frees) })
+        : onBackToUpgrade
+          ? _("Keeping {versions} of the selected packages frees {size}, enough for the upgrade.", { versions: plural(keepAdvice.keep, "version"), size: formatSize(keepAdvice.frees) })
+          : _("Keeping {versions} of the selected packages frees {size}, enough for the transaction.", { versions: plural(keepAdvice.keep, "version"), size: formatSize(keepAdvice.frees) })
     : null;
   const keepPreset = keepAdvice && !keepAdvice.isSet ? keepAdvice.keep : null;
   const applyKeepPreset = (keep: number) => {
@@ -530,30 +537,32 @@ export const CacheView: React.FC<CacheViewProps> = ({
       isInline
       className="pf-v6-u-mb-md"
       title={check.measuring
-        ? "Measuring free space…"
+        ? _("Measuring free space…")
         : verdict.kind === "enough"
-          ? "Enough space is free now"
+          ? _("Enough space is free now")
           : verdict.kind === "short" && check.cleaned
-            ? `${formatAtLeast(verdict.required - verdict.free)} still needed on ${upgradeNeed.mount}`
+            ? _("{amount} still needed on {mount}", { amount: formatAtLeast(verdict.required - verdict.free), mount: upgradeNeed.mount })
             : verdict.kind === "unmeasured" && check.deleted > 0
-              ? `Deleted ${formatSize(check.deleted)} of cache files`
-              : `The ${blocked} needs ${formatAtLeast(upgradeNeed.deficit)} more on ${upgradeNeed.mount}`}
+              ? _("Deleted {size} of cache files", { size: formatSize(check.deleted) })
+              : onBackToUpgrade
+                ? _("The upgrade needs {amount} more on {mount}", { amount: formatAtLeast(upgradeNeed.deficit), mount: upgradeNeed.mount })
+                : _("The transaction needs {amount} more on {mount}", { amount: formatAtLeast(upgradeNeed.deficit), mount: upgradeNeed.mount })}
       actionClose={onDismissUpgradeNeed && (
-        <AlertActionCloseButton aria-label="Dismiss the space need" onClose={onDismissUpgradeNeed} />
+        <AlertActionCloseButton aria-label={_("Dismiss the space need")} onClose={onDismissUpgradeNeed} />
       )}
       actionLinks={(keepPreset !== null || showResumeLink || showReviewOrphans) && (
         <>
           {keepPreset !== null && (
             <AlertActionLink onClick={() => applyKeepPreset(keepPreset)}>
-              Keep {plural(keepPreset, "version")}
+              {_("Keep {versions}", { versions: plural(keepPreset, "version") })}
             </AlertActionLink>
           )}
           {showResumeLink && (
             <GatedButton gate={resumeGate} variant="link" isInline onClick={onBackToUpgrade}>
-              Back to upgrade
+              {_("Back to upgrade")}
             </GatedButton>
           )}
-          {showReviewOrphans && <AlertActionLink onClick={() => onViewOrphans()}>Review orphans</AlertActionLink>}
+          {showReviewOrphans && <AlertActionLink onClick={() => onViewOrphans()}>{_("Review orphans")}</AlertActionLink>}
         </>
       )}
     >
@@ -561,10 +570,13 @@ export const CacheView: React.FC<CacheViewProps> = ({
         ? null
         : verdict.kind === "unmeasured"
           ? check.cleaned
-            ? `Free space on ${upgradeNeed.mount} could not be measured. ${recheck}`
-            : `${keepSentence ?? "Clean old package versions to free it."} ${recheck}`
-          : `${upgradeNeed.mount} now has ${formatSize(verdict.free)} free; the ${blocked} needs ${formatAtLeast(verdict.required)}. `
-            + (verdict.kind === "short" ? `${keepSentence ?? "Clean old package versions to free the rest."} ` : "")
+            ? _("Free space on {mount} could not be measured. {recheck}", { mount: upgradeNeed.mount, recheck })
+            : `${keepSentence ?? _("Clean old package versions to free it.")} ${recheck}`
+          : (onBackToUpgrade
+              ? _("{mount} now has {free} free; the upgrade needs {required}.", { mount: upgradeNeed.mount, free: formatSize(verdict.free), required: formatAtLeast(verdict.required) })
+              : _("{mount} now has {free} free; the transaction needs {required}.", { mount: upgradeNeed.mount, free: formatSize(verdict.free), required: formatAtLeast(verdict.required) }))
+            + " "
+            + (verdict.kind === "short" ? `${keepSentence ?? _("Clean old package versions to free the rest.")} ` : "")
             + recheck}
     </Alert>
   ) : null;
@@ -573,8 +585,8 @@ export const CacheView: React.FC<CacheViewProps> = ({
     return (
       <Card>
         <CardBody>
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading cache information">
-            <EmptyStateBody>Scanning package cache…</EmptyStateBody>
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading cache information")}>
+            <EmptyStateBody>{_("Scanning package cache…")}</EmptyStateBody>
           </EmptyState>
         </CardBody>
       </Card>
@@ -585,11 +597,11 @@ export const CacheView: React.FC<CacheViewProps> = ({
     return (
       <Card>
         <CardBody>
-          <EmptyState headingLevel="h2" icon={ExclamationCircleIcon} titleText="Cache clean failed" status="danger">
+          <EmptyState headingLevel="h2" icon={ExclamationCircleIcon} titleText={_("Cache clean failed")} status="danger">
             <EmptyStateBody>{sanitizeErrorMessage(error)}<ErrorDetails details={errorDetails} /></EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
-                <Button variant="primary" onClick={loadCacheInfo}>Back to cache</Button>
+                <Button variant="primary" onClick={loadCacheInfo}>{_("Back to cache")}</Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
@@ -603,7 +615,7 @@ export const CacheView: React.FC<CacheViewProps> = ({
     return (
       <Card>
         <CardBody>
-          <LoadErrorState what="cache information" error={error} code={errorCode} details={errorDetails} onRetry={loadCacheInfo} />
+          <LoadErrorState what={_("cache information")} error={error} code={errorCode} details={errorDetails} onRetry={loadCacheInfo} />
         </CardBody>
       </Card>
     );
@@ -615,7 +627,7 @@ export const CacheView: React.FC<CacheViewProps> = ({
         <CardBody>
           <Flex justifyContent={{ default: "justifyContentSpaceBetween" }} alignItems={{ default: "alignItemsCenter" }}>
             <FlexItem>
-              <CardTitle className="pf-v6-u-m-0">Cleaning package cache</CardTitle>
+              <CardTitle className="pf-v6-u-m-0">{_("Cleaning package cache")}</CardTitle>
             </FlexItem>
             {!stopAsked && (
               <FlexItem>
@@ -626,21 +638,21 @@ export const CacheView: React.FC<CacheViewProps> = ({
                   isAriaDisabled={stopping}
                   isLoading={stopping}
                 >
-                  {stopping ? "Stopping…" : "Stop"}
+                  {stopping ? _("Stopping…") : _("Stop")}
                 </Button>
               </FlexItem>
             )}
           </Flex>
 
           {stopAsked && (
-            <Alert variant="warning" isInline id={stopQuestionId} title="Stop cleaning the cache?" className="pf-v6-u-mt-md">
-              <Content component={ContentVariants.p}>Files already deleted stay deleted.</Content>
+            <Alert variant="warning" isInline id={stopQuestionId} title={_("Stop cleaning the cache?")} className="pf-v6-u-mt-md">
+              <Content component={ContentVariants.p}>{_("Files already deleted stay deleted.")}</Content>
               <Flex spaceItems={{ default: "spaceItemsSm" }}>
                 <Button variant="danger" onClick={() => answerStop(true)} aria-describedby={stopQuestionId}>
-                  Stop cleaning
+                  {_("Stop cleaning")}
                 </Button>
                 <Button variant="link" ref={keepRunningRef} onClick={() => answerStop(false)} aria-describedby={stopQuestionId}>
-                  Keep running
+                  {_("Keep running")}
                 </Button>
               </Flex>
             </Alert>
@@ -648,7 +660,7 @@ export const CacheView: React.FC<CacheViewProps> = ({
 
           {stopping && (
             <div className="pf-v6-u-mt-md">
-              <p>Waiting for the cache cleanup process to exit. Files already deleted stay deleted.</p>
+              <p>{_("Waiting for the cache cleanup process to exit. Files already deleted stay deleted.")}</p>
             </div>
           )}
 
@@ -656,19 +668,19 @@ export const CacheView: React.FC<CacheViewProps> = ({
             <Progress
               className="pf-v6-u-mt-md pf-v6-u-mb-md"
               value={Math.floor((cleanProgress.current / cleanProgress.total) * 100)}
-              title={`Deleting old package files (keeping ${plural(keepVersions, "version")})`}
+              title={_("Deleting old package files (keeping {versions})", { versions: plural(keepVersions, "version") })}
               measureLocation={ProgressMeasureLocation.outside}
-              valueText={`${cleanProgress.current.toLocaleString()} of ${filesLabel(cleanProgress.total)}`}
+              valueText={_("{current} of {total}", { current: cleanProgress.current.toLocaleString(), total: filesLabel(cleanProgress.total) })}
             />
           ) : (
             <div className="pf-v6-u-mt-md pf-v6-u-mb-md">
-              <Spinner size="md" aria-hidden /> Cleaning cache (keeping {plural(keepVersions, "version")})…
+              <Spinner size="md" aria-hidden /> {_("Cleaning cache (keeping {versions})…", { versions: plural(keepVersions, "version") })}
             </div>
           )}
 
           <ExpandableLogViewer
             log={log}
-            placeholder="Starting…"
+            placeholder={_("Starting…")}
             isExpanded={isDetailsExpanded}
             onToggle={setIsDetailsExpanded}
           />
@@ -682,11 +694,11 @@ export const CacheView: React.FC<CacheViewProps> = ({
       <Card>
         <CardBody>
           {upgradeNeedAlert}
-          <EmptyState headingLevel="h2" icon={InfoCircleIcon} titleText="Cache cleaning stopped">
+          <EmptyState headingLevel="h2" icon={InfoCircleIcon} titleText={_("Cache cleaning stopped")}>
             <EmptyStateBody>{resultMessage}</EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
-                <Button variant="primary" onClick={loadCacheInfo}>Back to cache</Button>
+                <Button variant="primary" onClick={loadCacheInfo}>{_("Back to cache")}</Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
@@ -701,22 +713,22 @@ export const CacheView: React.FC<CacheViewProps> = ({
       <Card>
         <CardBody>
           {upgradeNeedAlert}
-          <EmptyState headingLevel="h2" icon={CheckCircleIcon} titleText="Cache cleaned">
+          <EmptyState headingLevel="h2" icon={CheckCircleIcon} titleText={_("Cache cleaned")}>
             <EmptyStateBody>
-              {finishedAfterStop && "Cleaning finished before it could be stopped. "}
-              {resultMessage ?? "Old package versions have been removed from the cache."}
+              {finishedAfterStop && _("Cleaning finished before it could be stopped. ")}
+              {resultMessage ?? _("Old package versions have been removed from the cache.")}
             </EmptyStateBody>
             <EmptyStateFooter>
               {resumeAsPrimary && (
                 <EmptyStateActions>
                   <GatedButton ref={resumeButtonRef} gate={resumeGate} variant="primary" onClick={onBackToUpgrade}>
-                    Back to upgrade
+                    {_("Back to upgrade")}
                   </GatedButton>
                 </EmptyStateActions>
               )}
               <EmptyStateActions>
                 <Button variant={resumeAsPrimary ? "secondary" : "primary"} onClick={loadCacheInfo}>
-                  Back to cache
+                  {_("Back to cache")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -732,14 +744,14 @@ export const CacheView: React.FC<CacheViewProps> = ({
       <Card>
         <CardBody>
           {upgradeNeedAlert}
-          <EmptyState headingLevel="h2" icon={FolderIcon} titleText="Cache is empty">
+          <EmptyState headingLevel="h2" icon={FolderIcon} titleText={_("Cache is empty")}>
             <EmptyStateBody>
-              The package cache at {cacheData?.path || "/var/cache/pacman/pkg"} contains no packages.
+              {_("The package cache at {path} contains no packages.", { path: cacheData?.path || "/var/cache/pacman/pkg" })}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="secondary" onClick={loadCacheInfo}>
-                  Check again
+                  {_("Check again")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -756,25 +768,25 @@ export const CacheView: React.FC<CacheViewProps> = ({
         <Flex spaceItems={{ default: "spaceItemsLg" }}>
           <FlexItem>
             <StatBox
-              label="Total size"
+              label={_("Total size")}
               value={formatSize(cacheData.total_size)}
             />
           </FlexItem>
           <FlexItem>
             <StatBox
-              label="Cached files"
+              label={_("Cached files")}
               value={(cacheData.package_count).toLocaleString()}
             />
           </FlexItem>
           <FlexItem>
             <StatBox
-              label="Unique packages"
+              label={_("Unique packages")}
               value={(cacheData.unique_packages).toLocaleString()}
             />
           </FlexItem>
           <FlexItem>
             <StatBox
-              label="Multi-Version"
+              label={_("Multi-Version")}
               value={(cacheData.multi_version_packages).toLocaleString()}
               color={cacheData.multi_version_packages > 0 ? "info" : "default"}
             />
@@ -790,35 +802,35 @@ export const CacheView: React.FC<CacheViewProps> = ({
         <Toolbar>
           <ToolbarContent>
             <ToolbarItem>
-              Cache directory{" "}
+              {_("Cache directory")}{" "}
               <HelpPopover
-                label="the cache directory"
-                header="Cache directory"
+                label={_("the cache directory")}
+                header={_("Cache directory")}
                 body={cacheData.path}
               />
             </ToolbarItem>
             <ToolbarItem>
               <SearchInput
-                placeholder="Filter cached packages…"
+                placeholder={_("Filter cached packages…")}
                 value={searchFilter}
                 onChange={(_event, value) => { setSearchFilter(value); resetPage(); }}
                 onClear={() => { setSearchFilter(""); resetPage(); }}
-                aria-label="Filter cached packages"
+                aria-label={_("Filter cached packages")}
               />
             </ToolbarItem>
             <ToolbarItem>
               <GatedButton
                 ref={cleanButtonRef}
                 gate={cleanGate}
-                disabledReason={!hasSelection ? "Select at least one package" : loading || searchFilter !== debouncedFilter ? "Wait for the cache list to load" : null}
+                disabledReason={!hasSelection ? _("Select at least one package") : loading || searchFilter !== debouncedFilter ? _("Wait for the cache list to load") : null}
                 variant="secondary"
                 icon={<TrashIcon />}
                 onClick={handleCleanCache}
               >
-                {hasSelection && !areAllSelected ? "Clean selected packages" : "Clean cache"}
+                {hasSelection && !areAllSelected ? _("Clean selected packages") : _("Clean cache")}
               </GatedButton>
             </ToolbarItem>
-            <ToolbarItem><Button variant="plain" onClick={loadCacheInfo} isDisabled={loading}>Refresh</Button></ToolbarItem>
+            <ToolbarItem><Button variant="plain" onClick={loadCacheInfo} isDisabled={loading}>{_("Refresh")}</Button></ToolbarItem>
             {selectionSummary && (
               <ToolbarItem alignSelf="center">
                 <Content component={ContentVariants.small}>{selectionSummary}</Content>
@@ -836,7 +848,7 @@ export const CacheView: React.FC<CacheViewProps> = ({
           </ToolbarContent>
         </Toolbar>
 
-        {loading && <Spinner size="md" aria-label="Loading cached packages" />}
+        {loading && <Spinner size="md" aria-label={_("Loading cached packages")} />}
         <PackageDetailsDrawer
           activeKey={detailsName}
           packageDetails={selectedPackage}
@@ -848,34 +860,34 @@ export const CacheView: React.FC<CacheViewProps> = ({
           isRemoved={detailsRemoved}
         >
         <PackageRowActionsProvider>
-        <Table aria-label="Cached packages" variant="compact" aria-busy={loading}>
+        <Table aria-label={_("Cached packages")} variant="compact" aria-busy={loading}>
           <Thead>
             <Tr>
-              <Th screenReaderText="Select">
+              <Th screenReaderText={_("Select")}>
                 <Checkbox
                   id="select-all-cache"
                   isChecked={areAllSelected ? true : areSomeSelected ? null : false}
                   // PF's mixed checkbox keeps its previous DOM value.
                   onChange={() => setSelected(areAllSelected ? { mode: "only", names: [] } : { mode: "all" })}
-                  aria-label="Select all packages"
+                  aria-label={_("Select all packages")}
                 />
               </Th>
-              <Th sort={getSortParams(0)}>Package</Th>
-              <Th sort={getSortParams(1)}>Version</Th>
-              <Th sort={getSortParams(2)}>Size</Th>
-              <Th screenReaderText="Actions" />
+              <Th sort={getSortParams(0)}>{_("Package")}</Th>
+              <Th sort={getSortParams(1)}>{_("Version")}</Th>
+              <Th sort={getSortParams(2)}>{_("Size")}</Th>
+              <Th screenReaderText={_("Actions")} />
             </Tr>
           </Thead>
           <Tbody>
             {cacheData.total === 0 && searchFilter && (
               <Tr>
                 <Td colSpan={5}>
-                  <EmptyState headingLevel="h3" icon={SearchIcon} titleText="No matching packages" variant="sm">
-                    <EmptyStateBody>No cached package name contains <strong>{searchFilter}</strong>.</EmptyStateBody>
+                  <EmptyState headingLevel="h3" icon={SearchIcon} titleText={_("No matching packages")} variant="sm">
+                    <EmptyStateBody>{_("No cached package name contains")} <strong>{searchFilter}</strong>.</EmptyStateBody>
                     <EmptyStateFooter>
                       <EmptyStateActions>
                         <Button variant="link" onClick={() => { setSearchFilter(""); resetPage(); }}>
-                          Clear filter
+                          {_("Clear filter")}
                         </Button>
                       </EmptyStateActions>
                     </EmptyStateFooter>
@@ -895,24 +907,24 @@ export const CacheView: React.FC<CacheViewProps> = ({
                 {...detailsRowProps(detailsName === group.name)}
               >
                 <RowSelectCell
-                  label={`Select ${group.name}`}
+                  label={_("Select {name}", { name: group.name })}
                   isSelected={isSelected}
                   onSelect={() => togglePackageSelection(group.name)}
                 />
-                <Td dataLabel="Package">
+                <Td dataLabel={_("Package")}>
                   <Button variant="link" isInline className="pf-v6-u-p-0" {...{ [DETAILS_TRIGGER_ATTR]: group.name }}>
                     {group.name}
                   </Button>
                 </Td>
-                <Td dataLabel="Version">
+                <Td dataLabel={_("Version")}>
                   <div>{group.latest_version}</div>
-                  {installed && <Label isCompact color="blue">{installed} installed</Label>}
-                  <Button variant="link" isInline aria-label={`View cached files for ${group.name}`}
+                  {installed && <Label isCompact color="blue">{_("{version} installed", { version: installed })}</Label>}
+                  <Button variant="link" isInline aria-label={_("View cached files for {name}", { name: group.name })}
                     onClick={event => { event.stopPropagation(); setFilesPackage(group.name); }}>
                     {filesLabel(group.file_count)}
                   </Button>
                 </Td>
-                <Td dataLabel="Size">{formatSize(group.total_size)}</Td>
+                <Td dataLabel={_("Size")}>{formatSize(group.total_size)}</Td>
                 <Td
                   isActionCell
                   onClick={(e) => e.stopPropagation()}
@@ -951,11 +963,11 @@ export const CacheView: React.FC<CacheViewProps> = ({
 
       <ConfirmModal
         isOpen={confirmModalOpen}
-        title="Clean package cache?"
+        title={_("Clean package cache?")}
         severity={keepVersions === 0 ? "danger" : "warning"}
-        commitLabel={previewPending ? "Calculating cleanup…" : projected?.files
-          ? `Delete up to ${filesLabel(projected.files)} (${formatSize(projected.bytes)})`
-          : "Nothing to delete"}
+        commitLabel={previewPending ? _("Calculating cleanup…") : projected?.files
+          ? _("Delete up to {files} ({size})", { files: filesLabel(projected.files), size: formatSize(projected.bytes) })
+          : _("Nothing to delete")}
         gate={cleanGate}
         commitDisabled={previewPending || !projected?.files || !hasSelection || loading || searchFilter !== debouncedFilter}
         onConfirm={startCleanup}
@@ -963,27 +975,27 @@ export const CacheView: React.FC<CacheViewProps> = ({
       >
         <Content>
           <Content component={ContentVariants.p}>
-            {areAllSelected ? "This will remove old versions of all cached packages, keeping only the most recent versions."
-              : selection.all ? "This will clean all cached packages except those you deselected."
-              : "This will clean only the packages you selected."}
+            {areAllSelected ? _("This will remove old versions of all cached packages, keeping only the most recent versions.")
+              : selection.all ? _("This will clean all cached packages except those you deselected.")
+              : _("This will clean only the packages you selected.")}
           </Content>
           {selectionSummary && (
             <Content component={ContentVariants.p}>
-              The selection includes packages on other pages or hidden by the filter.
+              {_("The selection includes packages on other pages or hidden by the filter.")}
             </Content>
           )}
           <div className="pf-v6-u-mt-md pf-v6-u-mb-sm">
-            <strong>Versions to keep:</strong>{" "}
+            <strong>{_("Versions to keep:")}</strong>{" "}
             <HelpPopover
-              label="versions to keep"
-              header="How many versions to keep"
-              body="0 deletes all cached packages, including the currently installed ones. 1 or more keeps the N most recent versions of each package, letting you downgrade later without re-downloading."
+              label={_("versions to keep")}
+              header={_("How many versions to keep")}
+              body={_("0 deletes all cached packages, including the currently installed ones. 1 or more keeps the N most recent versions of each package, letting you downgrade later without re-downloading.")}
             />
           </div>
           <Slider
             value={keepVersions}
             onChange={(_event, value) => handleKeepVersionsChange(value)}
-            thumbAriaLabel="Versions to keep"
+            thumbAriaLabel={_("Versions to keep")}
             min={0}
             max={5}
             showTicks
@@ -998,15 +1010,15 @@ export const CacheView: React.FC<CacheViewProps> = ({
           />
           <Content component={ContentVariants.p} className="pf-v6-u-mt-md">
             {keepVersions === 0
-              ? "All cached versions of the selected packages will be deleted, including installed versions."
-              : `The ${plural(keepVersions, "most recent version")} of each selected package will be kept.`}
+              ? _("All cached versions of the selected packages will be deleted, including installed versions.")
+              : _("The {versions} of each selected package will be kept.", { versions: plural(keepVersions, "most recent version") })}
           </Content>
           <Content component={ContentVariants.p}>
-            {previewPending ? "Calculating cleanup…" : projected?.files
-              ? <>Frees up to <strong>{formatSize(projected.bytes)}</strong> ({filesLabel(projected.files)})</>
-              : previewFailure ? null : "Nothing to delete at this setting."}
+            {previewPending ? _("Calculating cleanup…") : projected?.files
+              ? <>{_("Frees up to")} <strong>{formatSize(projected.bytes)}</strong> ({filesLabel(projected.files)})</>
+              : previewFailure ? null : _("Nothing to delete at this setting.")}
           </Content>
-          {previewFailure && <ErrorAlert title="Could not preview cleanup" error={previewFailure.message}
+          {previewFailure && <ErrorAlert title={_("Could not preview cleanup")} error={previewFailure.message}
             code={previewFailure.code} details={previewFailure.details} showRetry onRetry={() => setRefresh(value => value + 1)} />}
         </Content>
       </ConfirmModal>

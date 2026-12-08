@@ -27,6 +27,7 @@ import { parseTimestamp } from "../timeFormat";
 import { useAnnounce } from "../contexts/AnnouncerContext";
 import type { RouteOptions } from "../hooks/useRoute";
 import { useAdminPermission } from "../hooks/useAdminPermission";
+import { _ } from "../i18n";
 import { GatedButton } from "./GatedButton";
 import { formatAtLeast } from "./TransactionRisks";
 
@@ -56,7 +57,7 @@ export interface UpgradeWaiting {
 }
 
 export const upgradeWaitingText = ({ deficit, mount }: UpgradeWaiting) =>
-  `An upgrade is waiting for ${formatAtLeast(deficit)} on ${mount}`;
+  _("An upgrade is waiting for {deficit} on {mount}", { deficit: formatAtLeast(deficit), mount });
 
 const showsUpgradeWaiting = (waiting: UpgradeWaiting | null | undefined, slug: string, ownRunning: boolean) =>
   !!waiting && !ownRunning && !UPGRADE_WAITING_HIDDEN.has(slug);
@@ -87,45 +88,47 @@ const RUN_VERBS: Record<string, string> = {
 };
 
 function listTargets(targets: string[], more: string | null): string {
-  if (more) return `${targets.join(", ")} and ${more} more`;
+  if (more) return _("{targets} and {more} more", { targets: targets.join(", "), more });
   if (targets.length < 2) return targets.join("");
-  return `${targets.slice(0, -1).join(", ")} and ${targets[targets.length - 1]}`;
+  return _("{first} and {last}", { first: targets.slice(0, -1).join(", "), last: targets[targets.length - 1] });
 }
 
 /** Describes the action recorded in a Cockpit transaction marker. */
 export function describeRun(command: string | null): string {
   const words = (command ?? "").split(" ").filter(Boolean);
-  if ((words[0] !== "cockpit-pacman" && words[0] !== "cockpit-aur") || words.length < 2) return "Changed packages";
+  if ((words[0] !== "cockpit-pacman" && words[0] !== "cockpit-aur") || words.length < 2) return _("Changed packages");
   const [, verb, ...rest] = words;
   const capped = rest.length >= 3 && rest[rest.length - 3] === "and" && rest[rest.length - 1] === "more";
   const targets = capped ? rest.slice(0, -3) : rest;
   const more = capped ? rest[rest.length - 2] : null;
-  if (verb === "downgrade" && targets.length === 2) return `Downgraded ${targets[0]} to ${targets[1]}`;
-  if (verb === "aur-install") return targets.length > 0 ? `Installed AUR package ${listTargets(targets, more)}` : "Installed AUR package";
-  if (verb === "aur-upgrade") return "Upgraded AUR packages";
+  if (verb === "downgrade" && targets.length === 2) return _("Downgraded {name} to {version}", { name: targets[0], version: targets[1] });
+  if (verb === "aur-install") return targets.length > 0 ? _("Installed AUR package {targets}", { targets: listTargets(targets, more) }) : _("Installed AUR package");
+  if (verb === "aur-upgrade") return _("Upgraded AUR packages");
   const head = RUN_VERBS[verb];
-  if (!head) return "Changed packages";
-  return targets.length > 0 ? `${head} ${listTargets(targets, more)}` : head;
+  if (!head) return _("Changed packages");
+  return targets.length > 0 ? `${_(head)} ${listTargets(targets, more)}` : _(head);
 }
 
 export function outsideRunText(run: OutsideRun): string {
   const counts = OUTSIDE_RUN_COUNTS
     .filter(([key]) => run.counts[key] > 0)
-    .map(([key, label]) => `${run.counts[key]} ${label}`)
+    .map(([key, label]) => `${run.counts[key]} ${_(label)}`)
     .join(", ");
   const time = formatRunTime(run.startTime);
   let head: string;
   if (run.runs > 1) {
-    head = `${run.runs} transactions were recorded since ${formatRunTime(run.firstStartTime)}`;
+    head = _("{count} transactions were recorded since {time}", { count: run.runs, time: formatRunTime(run.firstStartTime) });
   } else if (run.origin === "scheduled") {
-    head = `Scheduled upgrade ran at ${time}`;
+    head = _("Scheduled upgrade ran at {time}", { time });
   } else if (run.origin === "cockpit") {
     const action = describeRun(run.command);
-    head = `A Cockpit session ${action.charAt(0).toLowerCase()}${action.slice(1)} at ${time}`;
+    head = _("A Cockpit session {action} at {time}", { action: `${action.charAt(0).toLowerCase()}${action.slice(1)}`, time });
   } else {
-    head = `${run.command ?? "A transaction"} ran in a terminal or another session at ${time}`;
+    head = _("{command} ran in a terminal or another session at {time}", { command: run.command ?? _("A transaction"), time });
   }
-  return counts ? `${head}: ${run.partial ? "at least " : ""}${counts}` : head;
+  return counts
+    ? (run.partial ? _("{head}: at least {counts}", { head, counts }) : `${head}: ${counts}`)
+    : head;
 }
 
 function useOutsideRun(): OutsideRun | null {
@@ -142,7 +145,7 @@ function isOwnerView(owner: TransactionOwner | undefined, slug: string, options:
 
 function outcomeTitle({ command, status }: TransactionOutcome): string | undefined {
   const subject = OUTCOME_SUBJECTS[command];
-  return subject && `${subject} ${OUTCOMES[status].suffix}`;
+  return subject && _(`${subject} ${OUTCOMES[status].suffix}`);
 }
 
 /** Announces off-screen transaction progress. Mount once above the tabs. */
@@ -170,12 +173,12 @@ export function useTransactionAnnouncements(
       const started = next && !(prev && prev.command === next.command && prev.startedAt === next.startedAt);
       if (started) {
         if (next.command === "external") {
-          announce(`${transactionLabel(next)} is running`);
+          announce(_("{label} is running", { label: transactionLabel(next) }));
         } else if (offScreen(next.command)) {
-          announce(`${transactionLabel(next)} started`);
+          announce(_("{label} started", { label: transactionLabel(next) }));
         }
       } else if (!next && prev?.command === "external") {
-        announce(`${transactionLabel(prev)} finished`);
+        announce(_("{label} finished", { label: transactionLabel(prev) }));
       }
 
       const nextOutcome = getTransactionOutcome();
@@ -254,7 +257,7 @@ const OutcomeBanner: React.FC<TransactionBannerProps & { outcome: TransactionOut
       title={title}
       className="pf-v6-u-mb-md"
       actionClose={<AlertActionCloseButton onClose={dismissTransactionOutcome} />}
-      actionLinks={<AlertActionLink onClick={() => onNavigate(route.slug, route.options)}>{action}</AlertActionLink>}
+      actionLinks={<AlertActionLink onClick={() => onNavigate(route.slug, route.options)}>{_(action)}</AlertActionLink>}
     />
   );
 };
@@ -285,7 +288,7 @@ const OutsideRunLine: React.FC<{ run: OutsideRun; onNavigate: TransactionBannerP
     title={outsideRunText(run)}
     className="pf-v6-u-mb-md"
     actionClose={<AlertActionCloseButton onClose={dismissOutsideRun} />}
-    actionLinks={<AlertActionLink onClick={() => onNavigate(HISTORY_SLUG, { at: run.firstStartTime })}>View in History</AlertActionLink>}
+    actionLinks={<AlertActionLink onClick={() => onNavigate(HISTORY_SLUG, { at: run.firstStartTime })}>{_("View in History")}</AlertActionLink>}
   />
 );
 
@@ -294,7 +297,7 @@ const UpgradeWaitingLine: React.FC<{
   onBack?: () => void;
   onDismiss?: () => void;
 }> = ({ waiting, onBack, onDismiss }) => {
-  const gate = useMutationGate("upgrade packages", { permission: useAdminPermission() });
+  const gate = useMutationGate(_("upgrade packages"), { permission: useAdminPermission() });
   return (
     <Alert
       variant="info"
@@ -302,11 +305,11 @@ const UpgradeWaitingLine: React.FC<{
       title={upgradeWaitingText(waiting)}
       className="pf-v6-u-mb-md"
       actionClose={onDismiss && (
-        <AlertActionCloseButton aria-label="Dismiss the waiting upgrade" onClose={onDismiss} />
+        <AlertActionCloseButton aria-label={_("Dismiss the waiting upgrade")} onClose={onDismiss} />
       )}
       actionLinks={onBack && (
         <GatedButton gate={gate} variant="link" isInline onClick={onBack}>
-          Back to upgrade
+          {_("Back to upgrade")}
         </GatedButton>
       )}
     />
@@ -358,17 +361,17 @@ export const TransactionBanner: React.FC<TransactionBannerProps> = ({
     <Alert
       variant="info"
       isInline
-      title={`${transactionLabel(transaction)} is running`}
+      title={_("{label} is running", { label: transactionLabel(transaction) })}
       className="pf-v6-u-mb-md"
       actionLinks={
         viewProgress && (
-          <AlertActionLink id={TRANSACTION_BANNER_ACTION_ID} onClick={viewProgress}>View progress</AlertActionLink>
+          <AlertActionLink id={TRANSACTION_BANNER_ACTION_ID} onClick={viewProgress}>{_("View progress")}</AlertActionLink>
         )
       }
     >
       {!external && <BannerProgress />}
-      {!external && <>Started <TimeAgo timestamp={transaction.startedAt / 1000} />. </>}
-      Other package changes are unavailable until it finishes.
+      {!external && <>{_("Started")} <TimeAgo timestamp={transaction.startedAt / 1000} />. </>}
+      {_("Other package changes are unavailable until it finishes.")}
     </Alert>
     {outsideLine}
     </>

@@ -10,6 +10,7 @@ import {
   Spinner,
 } from "@patternfly/react-core";
 import { getAurPkgbuild } from "../api";
+import { _ } from "../i18n";
 import { LogViewer } from "./LogViewer";
 
 export interface PKGBUILDModalProps {
@@ -66,29 +67,27 @@ export const PKGBUILDModal: React.FC<PKGBUILDModalProps> = ({
       aria-labelledby="pkgbuild-modal-title"
     >
       <ModalHeader
-        title={`Review PKGBUILD: ${packageName}`}
+        title={_("Review PKGBUILD: {name}", { name: packageName })}
         labelId="pkgbuild-modal-title"
       />
       <ModalBody>
         <Alert
           variant="warning"
           isInline
-          title="Security Review Required"
+          title={_("Security Review Required")}
           style={{ marginBottom: "1rem" }}
         >
-          Packages from the Arch User Repository (AUR) are user-contributed and run arbitrary
-          shell commands during build. Always inspect the PKGBUILD below to verify download sources,
-          integrity hashes, and build commands before installing.
+          {_("Packages from the Arch User Repository (AUR) are user-contributed and run arbitrary shell commands during build. Always inspect the PKGBUILD below to verify download sources, integrity hashes, and build commands before installing.")}
         </Alert>
 
         {loading && (
           <div style={{ textAlign: "center", padding: "2rem" }}>
-            <Spinner aria-label="Loading PKGBUILD..." />
+            <Spinner aria-label={_("Loading PKGBUILD...")} />
           </div>
         )}
 
         {error && (
-          <Alert variant="danger" isInline title="Error loading PKGBUILD">
+          <Alert variant="danger" isInline title={_("Error loading PKGBUILD")}>
             {error}
           </Alert>
         )}
@@ -97,7 +96,7 @@ export const PKGBUILDModal: React.FC<PKGBUILDModalProps> = ({
           <LogViewer
             log={content}
             showLineNumbers
-            aria-label={`PKGBUILD for ${packageName}`}
+            aria-label={_("PKGBUILD for {name}", { name: packageName })}
           />
         )}
       </ModalBody>
@@ -109,11 +108,11 @@ export const PKGBUILDModal: React.FC<PKGBUILDModalProps> = ({
             isLoading={isInstalling}
             isDisabled={loading || isInstalling}
           >
-            Install Package
+            {_("Install Package")}
           </Button>
         )}
         <Button variant="link" onClick={onClose} isDisabled={isInstalling}>
-          Close
+          {_("Close")}
         </Button>
       </ModalFooter>
     </Modal>

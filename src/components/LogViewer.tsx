@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, ExpandableSection, Flex, FlexItem, Label, Tooltip } from "@patternfly/react-core";
 import { CheckIcon, CopyIcon, DownloadIcon, ShareAltIcon } from "@patternfly/react-icons";
 import { LOG_CONTAINER_HEIGHT } from "../constants";
+import { _ } from "../i18n";
 
 interface LogViewerProps {
   log: string;
@@ -340,7 +341,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   placeholder,
   className,
   showLineNumbers = false,
-  "aria-label": ariaLabel = "Output",
+  "aria-label": ariaLabel = _("Output"),
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const followingRef = useRef(true);
@@ -538,14 +539,14 @@ export const LogViewer: React.FC<LogViewerProps> = ({
           </FlexItem>
           {lineCount > 0 && (
             <FlexItem>
-              <Badge isRead>{lineCount} {lineCount === 1 ? "line" : "lines"}</Badge>
+              <Badge isRead>{lineCount === 1 ? _("{count} line", { count: lineCount }) : _("{count} lines", { count: lineCount })}</Badge>
             </FlexItem>
           )}
           <FlexItem>
             {following ? (
-              <Label color="green" isCompact>Live</Label>
+              <Label color="green" isCompact>{_("Live")}</Label>
             ) : (
-              <Label color="orange" isCompact>Paused</Label>
+              <Label color="orange" isCompact>{_("Paused")}</Label>
             )}
           </FlexItem>
         </Flex>
@@ -554,24 +555,24 @@ export const LogViewer: React.FC<LogViewerProps> = ({
           {log ? (
             <>
               {canShare && (
-                <Tooltip content="Share log via system share sheet">
+                <Tooltip content={_("Share log via system share sheet")}>
                   <Button
                     variant="plain"
                     size="sm"
-                    aria-label="Share log"
+                    aria-label={_("Share log")}
                     onClick={shareLog}
                     style={{ minHeight: "36px", padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
                   >
                     <ShareAltIcon />
-                    <span style={{ marginLeft: "0.35rem" }}>Share</span>
+                    <span style={{ marginLeft: "0.35rem" }}>{_("Share")}</span>
                   </Button>
                 </Tooltip>
               )}
-              <Tooltip content={copied ? "Copied!" : "Copy log to clipboard"}>
+              <Tooltip content={copied ? _("Copied!") : _("Copy log to clipboard")}>
                 <Button
                   variant="plain"
                   size="sm"
-                  aria-label="Copy log"
+                  aria-label={_("Copy log")}
                   onClick={copyLog}
                   style={{ minHeight: "36px", padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
                 >
@@ -580,19 +581,19 @@ export const LogViewer: React.FC<LogViewerProps> = ({
                   ) : (
                     <CopyIcon />
                   )}
-                  <span style={{ marginLeft: "0.35rem" }}>{copied ? "Copied" : "Copy"}</span>
+                  <span style={{ marginLeft: "0.35rem" }}>{copied ? _("Copied") : _("Copy")}</span>
                 </Button>
               </Tooltip>
-              <Tooltip content="Download log as .txt file">
+              <Tooltip content={_("Download log as .txt file")}>
                 <Button
                   variant="plain"
                   size="sm"
-                  aria-label="Download log"
+                  aria-label={_("Download log")}
                   onClick={downloadLog}
                   style={{ minHeight: "36px", padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
                 >
                   <DownloadIcon />
-                  <span style={{ marginLeft: "0.35rem" }}>Download</span>
+                  <span style={{ marginLeft: "0.35rem" }}>{_("Download")}</span>
                 </Button>
               </Tooltip>
             </>
@@ -627,7 +628,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
         {lines && lines.length > 0 ? (
           lines.map((line, idx) => renderLogLine(line, idx, showLineNumbers))
         ) : (
-          <span style={{ color: "#64748b" }}>{placeholder || "No output recorded"}</span>
+          <span style={{ color: "#64748b" }}>{placeholder || _("No output recorded")}</span>
         )}
 
         {!following && (
@@ -649,7 +650,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
                 background: "var(--pf-t--global--background--color--primary--default)",
               }}
             >
-              Jump to latest
+              {_("Jump to latest")}
             </Button>
           </div>
         )}
@@ -672,7 +673,7 @@ export const ExpandableLogViewer: React.FC<ExpandableLogViewerProps> = ({
   ...logProps
 }) => (
   <ExpandableSection
-    toggleText={isExpanded ? "Hide details" : "Show details"}
+    toggleText={isExpanded ? _("Hide details") : _("Show details")}
     onToggle={(_event, expanded) => onToggle(expanded)}
     isExpanded={isExpanded}
     className={className}

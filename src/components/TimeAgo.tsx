@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Tooltip } from "@patternfly/react-core";
 import { parseTimestamp, formatRelativeTime, formatFullTimestamp, formatFullDate, subscribeToTick } from "../timeFormat";
+import { useTranslation } from "../i18n";
 
 interface TimeAgoProps {
   timestamp: string | number | null | undefined;
@@ -11,8 +12,9 @@ interface TimeAgoProps {
 export const TimeAgo: React.FC<TimeAgoProps> = ({
   timestamp,
   dateOnly = false,
-  fallback = "Unknown",
+  fallback,
 }) => {
+  const { _ } = useTranslation();
   const [, setTick] = useState(0);
 
   const date = useMemo(() => parseTimestamp(timestamp ?? null), [timestamp]);
@@ -23,7 +25,7 @@ export const TimeAgo: React.FC<TimeAgoProps> = ({
   }, [date]);
 
   if (!date) {
-    return <span>{fallback}</span>;
+    return <span>{fallback ?? _("Unknown")}</span>;
   }
 
   const relative = formatRelativeTime(date);

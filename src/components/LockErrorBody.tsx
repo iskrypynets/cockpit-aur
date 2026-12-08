@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Button, Content, ContentVariants } from "@patternfly/react-core";
 import { checkLock, removeStaleLock } from "../api";
 import { useAnnounce } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 
 export const LOCK_POLL_MS = 3000;
 export const LOCK_WAIT_LIMIT_MS = 10 * 60 * 1000;
@@ -22,9 +23,11 @@ function claimAutoRetry(key: string): boolean {
 
 export function formatElapsed(ms: number): string {
   const total = Math.round(ms / 1000);
-  if (total < 60) return `${total} s`;
+  if (total < 60) return _("{seconds} s", { seconds: total });
   const seconds = total % 60;
-  return seconds === 0 ? `${total / 60} min` : `${Math.floor(total / 60)} min ${seconds} s`;
+  return seconds === 0
+    ? _("{minutes} min", { minutes: total / 60 })
+    : _("{minutes} min {seconds} s", { minutes: Math.floor(total / 60), seconds });
 }
 
 /**
@@ -76,7 +79,7 @@ export const LockErrorBody: React.FC<{
   retryKey?: string;
   retryLabel?: string;
   onStateChange?: (state: LockWaitState) => void;
-}> = ({ onRetry, onAutoRetry, onReleased, onCleared, retryKey, retryLabel = "Try again", onStateChange }) => {
+}> = ({ onRetry, onAutoRetry, onReleased, onCleared, retryKey, retryLabel = _("Try again"), onStateChange }) => {
   const [checking, setChecking] = useState(true);
   const [removing, setRemoving] = useState(false);
   const [lockInfo, setLockInfo] = useState<LockInfo | null>(null);
@@ -146,7 +149,7 @@ export const LockErrorBody: React.FC<{
       const total = Date.now() - startedAt;
       setElapsed(total);
       setWait("timedOut");
-      callbacks.current.announce(`Still locked after ${formatElapsed(total)}`);
+      callbacks.current.announce(_("Still locked after {elapsed}", { elapsed: formatElapsed(total) }));
     };
 
     const poll = () => {
@@ -158,7 +161,7 @@ export const LockErrorBody: React.FC<{
             if (!status.locked) {
               cancelled = true;
               setReleased(true);
-              callbacks.current.announce("Database lock released");
+              callbacks.current.announce(_("Database lock released"));
               callbacks.current.onReleased();
               return;
             }
@@ -227,7 +230,7 @@ export const LockErrorBody: React.FC<{
         onCleared();
         onRetry();
       } else {
-        setRemoveError(result.error || "Failed to remove lock");
+        setRemoveError(result.error || _("Failed to remove lock"));
       }
     } catch (ex) {
       setRemoveError(ex instanceof Error ? ex.message : String(ex));
@@ -239,35 +242,35 @@ export const LockErrorBody: React.FC<{
   const keepWaiting = (
     <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">
       <Button variant="secondary" onClick={handleKeepWaiting}>
-        Keep waiting
+        {_("Keep waiting")}
       </Button>
     </Content>
   );
 
   switch (state) {
     case "released":
-      return <Content component={ContentVariants.p}>The database is no longer locked.</Content>;
+      return <Content component={ContentVariants.p}>{_("The database is no longer locked.")}</Content>;
 
     case "free":
       return (
         <Content component={ContentVariants.p}>
-          The database is not locked now, but the operation failed again. Select {retryLabel} to try once more.
+          {_("The database is not locked now, but the operation failed again. Select {retryLabel} to try once more.", { retryLabel })}
         </Content>
       );
 
     case "checking":
-      return <Content component={ContentVariants.p}>Checking lock status…</Content>;
+      return <Content component={ContentVariants.p}>{_("Checking lock status…")}</Content>;
 
     case "waiting":
       return (
         <>
           <Content component={ContentVariants.p}>
-            Waiting for <strong>{lockInfo?.process}</strong> to finish
-            {elapsed > 0 && ` (${formatElapsed(elapsed)})`}. This continues on its own when the lock is released.
+            {_("Waiting for")} <strong>{lockInfo?.process}</strong> {_("to finish")}
+            {elapsed > 0 && ` (${formatElapsed(elapsed)})`}. {_("This continues on its own when the lock is released.")}
           </Content>
           <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">
             <Button variant="link" isInline onClick={() => setWait("stopped")} ref={stopButtonRef}>
-              Stop waiting
+              {_("Stop waiting")}
             </Button>
           </Content>
         </>
@@ -277,8 +280,8 @@ export const LockErrorBody: React.FC<{
       return (
         <>
           <Content component={ContentVariants.p}>
-            Still locked after {formatElapsed(elapsed)}. <strong>{lockInfo?.process}</strong> is still
-            running. Keep waiting, or select {retryLabel} once it finishes.
+            {_("Still locked after {elapsed}.", { elapsed: formatElapsed(elapsed) })} <strong>{lockInfo?.process}</strong>{" "}
+            {_("is still running. Keep waiting, or select {retryLabel} once it finishes.", { retryLabel })}
           </Content>
           {keepWaiting}
         </>
@@ -288,8 +291,7 @@ export const LockErrorBody: React.FC<{
       return (
         <div ref={stoppedTextRef} tabIndex={-1}>
           <Content component={ContentVariants.p}>
-            The database is locked by <strong>{lockInfo?.process}</strong>. Wait for it to finish, then
-            select {retryLabel}.
+            {_("The database is locked by")} <strong>{lockInfo?.process}</strong>. {_("Wait for it to finish, then select {retryLabel}.", { retryLabel })}
           </Content>
           {keepWaiting}
         </div>
@@ -301,9 +303,7 @@ export const LockErrorBody: React.FC<{
     case "indeterminate":
       return (
         <Content component={ContentVariants.p}>
-          Could not determine whether the database lock is still in use. This check needs
-          administrative access. Turn it on and select {retryLabel}, or wait for the running operation
-          to finish.
+          {_("Could not determine whether the database lock is still in use. This check needs administrative access. Turn it on and select {retryLabel}, or wait for the running operation to finish.", { retryLabel })}
         </Content>
       );
 
@@ -311,7 +311,7 @@ export const LockErrorBody: React.FC<{
       return (
         <>
           <Content component={ContentVariants.p}>
-            A stale lock file is blocking database access. No package manager process is running.
+            {_("A stale lock file is blocking database access. No package manager process is running.")}
           </Content>
           {removeError && (
             <Content component={ContentVariants.p} className="pf-v6-u-mt-sm pf-v6-u-danger-color-100">
@@ -320,7 +320,7 @@ export const LockErrorBody: React.FC<{
           )}
           <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">
             <Button variant="secondary" onClick={handleRemoveLock} isLoading={removing} isDisabled={removing}>
-              Remove stale lock and retry
+              {_("Remove stale lock and retry")}
             </Button>
           </Content>
         </>

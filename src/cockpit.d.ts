@@ -63,6 +63,7 @@ interface CockpitLocation {
 }
 
 declare const cockpit: {
+  readonly language?: string;
   manifests?: { aur?: { config?: { backend?: unknown } }; yay?: { config?: { backend?: unknown } }; pacman?: { config?: { backend?: unknown } } };
   /**
    * "locationchanged" fires asynchronously after the location changes.

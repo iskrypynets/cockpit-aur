@@ -12,6 +12,7 @@ import { ExclamationCircleIcon } from "@patternfly/react-icons";
 import { App } from "./App";
 import { ErrorDetails } from "./ErrorDetails";
 import { AnnouncerProvider } from "../contexts/AnnouncerContext";
+import { useTranslation, _ } from "../i18n";
 
 interface RootBoundaryProps {
   children: ReactNode;
@@ -61,17 +62,17 @@ export class RootBoundary extends Component<RootBoundaryProps, RootBoundaryState
           <EmptyState
             headingLevel="h1"
             icon={ExclamationCircleIcon}
-            titleText="cockpit-pacman stopped working"
+            titleText={_("cockpit-pacman stopped working")}
             status="danger"
           >
             <EmptyStateBody>
-              Reload the page to start it again.
+              {_("Reload the page to start it again.")}
               <ErrorDetails details={error.message || String(error)} />
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={() => window.location.reload()}>
-                  Reload page
+                  {_("Reload page")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -82,10 +83,13 @@ export class RootBoundary extends Component<RootBoundaryProps, RootBoundaryState
   }
 }
 
-export const Root: React.FC = () => (
-  <RootBoundary>
-    <AnnouncerProvider>
-      <App />
-    </AnnouncerProvider>
-  </RootBoundary>
-);
+export const Root: React.FC = () => {
+  const { locale } = useTranslation();
+  return (
+    <RootBoundary>
+      <AnnouncerProvider>
+        <App key={locale} />
+      </AnnouncerProvider>
+    </RootBoundary>
+  );
+};

@@ -54,6 +54,7 @@ import { useNavigation } from "../contexts/NavigationContext";
 import { useRefreshOnActivate } from "../hooks/useRefreshOnActivate";
 import { useResultAnnouncement } from "../contexts/AnnouncerContext";
 import { useRouteOptionsSync, type RouteOptions } from "../hooks/useRoute";
+import { _ } from "../i18n";
 
 const FILTERS: readonly FilterType[] = ["all", "explicit", "dependency", "orphan", "graph"];
 const FILTER_CATEGORY = "Show";
@@ -123,7 +124,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
   const focusSearchPendingRef = useRef(false);
   // PatternFly hardcodes the collapsed toggle's name as "Show Filters".
   useLayoutEffect(() => {
-    filterToggleRef.current?.toggleRef.current?.setAttribute("aria-label", "Show filters");
+    filterToggleRef.current?.toggleRef.current?.setAttribute("aria-label", _("Show filters"));
   });
   // A removed chip unmounts with its filter; the search input may only mount on the next render.
   useEffect(() => {
@@ -288,7 +289,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
     loading || error
       ? null
       : total === 0
-        ? "No installed packages match"
+        ? _("No installed packages match")
         : plural(total, "package"),
     resultKey,
   );
@@ -334,7 +335,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
   };
 
   const clearChipFilter = (category: string) => {
-    if (category === FILTER_CATEGORY) handleFilterChange("all");
+    if (category === _(FILTER_CATEGORY) || category === FILTER_CATEGORY) handleFilterChange("all");
     else {
       setRepoFilter("all");
       setPage(1);
@@ -349,7 +350,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
     focusSearchPendingRef.current = true;
   };
 
-  const filterChip = filter !== "all" && filter !== "graph" ? [FILTER_CHIP_LABELS[filter]] : [];
+  const filterChip = filter !== "all" && filter !== "graph" ? [_(FILTER_CHIP_LABELS[filter])] : [];
   const repoChip = repoFilter !== "all" && filter !== "orphan" && filter !== "graph" ? [repoFilter] : [];
 
   const handleRowClick = (pkgName: string) => {
@@ -367,7 +368,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
   };
 
   const shownDetailsError = detailsTarget?.sync && detailsError && detailsErrorCode === "not_found"
-    ? `${detailsTarget.name} is not in any configured repository`
+    ? _("{name} is not in any configured repository", { name: detailsTarget.name })
     : detailsError;
 
   const renderLoadError = (title: string) => {
@@ -391,7 +392,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
       <Card>
         <CardBody>
           <LoadErrorState
-            what="installed packages"
+            what={_("installed packages")}
             error={error.message}
             code={error.code}
             details={error.details}
@@ -405,8 +406,8 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
   const renderPackageContent = () => {
     if (loading && packages.length === 0) {
       return (
-        <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading packages">
-          <EmptyStateBody>Fetching installed package list…</EmptyStateBody>
+        <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading packages")}>
+          <EmptyStateBody>{_("Fetching installed package list…")}</EmptyStateBody>
         </EmptyState>
       );
     }
@@ -417,17 +418,17 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
         <EmptyState
           headingLevel="h3"
           icon={SearchIcon}
-          titleText={narrowed ? "No installed packages match" : "No installed packages"}
+          titleText={narrowed ? _("No installed packages match") : _("No installed packages")}
         >
           {narrowed && (
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={handleResetFilters}>
-                  Clear search and filters
+                  {_("Clear search and filters")}
                 </Button>
                 {searchValue !== "" && onSearchRepositories && (
                   <Button variant="secondary" onClick={() => onSearchRepositories(searchValue)}>
-                    Search the repositories for {searchValue}
+                    {_("Search the repositories for {query}", { query: searchValue })}
                   </Button>
                 )}
               </EmptyStateActions>
@@ -439,7 +440,7 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
 
     return (
       <div style={{ position: "relative" }}>
-        {renderLoadError("Could not refresh installed packages")}
+        {renderLoadError(_("Could not refresh installed packages"))}
         {loading && (
           <div style={{
             position: "absolute",
@@ -451,15 +452,15 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
             <Spinner size="md" />
           </div>
         )}
-        <Table aria-label="Installed packages" variant="compact" style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.2s" }}>
+        <Table aria-label={_("Installed packages")} variant="compact" style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.2s" }}>
           <Thead>
             <Tr>
-              <Th sort={getSortParams(0)}>Name</Th>
-              <Th>Version</Th>
-              <Th>Description</Th>
-              <Th sort={getSortParams(3)}>Size</Th>
-              <Th sort={getSortParams(4)}>Reason</Th>
-              <Th screenReaderText="Actions" />
+              <Th sort={getSortParams(0)}>{_("Name")}</Th>
+              <Th>{_("Version")}</Th>
+              <Th>{_("Description")}</Th>
+              <Th sort={getSortParams(3)}>{_("Size")}</Th>
+              <Th sort={getSortParams(4)}>{_("Reason")}</Th>
+              <Th screenReaderText={_("Actions")} />
             </Tr>
           </Thead>
           <Tbody>
@@ -470,17 +471,17 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
                 onRowClick={(event) => !fromRowActions(event) && handleRowClick(pkg.name)}
                 {...detailsRowProps(detailsTarget?.name === pkg.name)}
               >
-                <Td dataLabel="Name">
+                <Td dataLabel={_("Name")}>
                   <Button variant="link" isInline className="pf-v6-u-p-0" {...{ [DETAILS_TRIGGER_ATTR]: pkg.name }}>
                     {pkg.name}
                   </Button>
                 </Td>
-                <Td dataLabel="Version"><Label isCompact variant="outline">{pkg.version}</Label></Td>
-                <Td dataLabel="Description">{pkg.description || "-"}</Td>
-                <Td dataLabel="Size">{formatSize(pkg.installed_size)}</Td>
-                <Td dataLabel="Reason">
+                <Td dataLabel={_("Version")}><Label isCompact variant="outline">{pkg.version}</Label></Td>
+                <Td dataLabel={_("Description")}>{pkg.description || "-"}</Td>
+                <Td dataLabel={_("Size")}>{formatSize(pkg.installed_size)}</Td>
+                <Td dataLabel={_("Reason")}>
                   <Label color={pkg.reason === "explicit" ? "blue" : "grey"}>
-                    {pkg.reason}
+                    {pkg.reason === "explicit" ? _("explicit") : pkg.reason === "dependency" ? _("dependency") : pkg.reason}
                   </Label>
                 </Td>
                 <Td isActionCell>
@@ -507,16 +508,16 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
       <CardBody>
         <Toolbar
           clearAllFilters={clearChipFilters}
-          clearFiltersButtonText="Clear filters"
-          numberOfFiltersText={() => `Showing ${[...filterChip, ...repoChip].join(", ")}`}
+          clearFiltersButtonText={_("Clear filters")}
+          numberOfFiltersText={() => _("Showing {filters}", { filters: [...filterChip, ...repoChip].join(", ") })}
         >
           <ToolbarContent>
             {filter !== "graph" && filter !== "orphan" && (
               <ToolbarItem>
                 <SearchInput
                   ref={searchInputRef}
-                  placeholder="Search installed packages, e.g. python-"
-                  aria-label="Search installed packages"
+                  placeholder={_("Search installed packages, e.g. python-")}
+                  aria-label={_("Search installed packages")}
                   value={searchInput}
                   onChange={(_event, value) => setSearchInput(value)}
                   onClear={handleSearchClear}
@@ -528,51 +529,51 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
               <ToolbarFilter
                 labels={filterChip}
                 deleteLabel={(category) => clearChipFilter(String(category))}
-                categoryName={FILTER_CATEGORY}
+                categoryName={_(FILTER_CATEGORY)}
               >
-                <ToggleGroup aria-label="Package filter">
+                <ToggleGroup aria-label={_("Package filter")}>
                   <ToggleGroupItem
-                    text={<>All <Badge isRead>{(totalExplicit + totalDependency).toLocaleString()}</Badge></>}
+                    text={<>{_("All")} <Badge isRead>{(totalExplicit + totalDependency).toLocaleString()}</Badge></>}
                     isSelected={filter === "all"}
                     onChange={() => handleFilterChange("all")}
                   />
                   <ToggleGroupItem
-                    text={<>Explicit <Badge isRead>{(totalExplicit).toLocaleString()}</Badge></>}
+                    text={<>{_("Explicit")} <Badge isRead>{(totalExplicit).toLocaleString()}</Badge></>}
                     isSelected={filter === "explicit"}
                     onChange={() => handleFilterChange("explicit")}
                   />
                   <ToggleGroupItem
-                    text={<>Dependencies <Badge isRead>{(totalDependency).toLocaleString()}</Badge></>}
+                    text={<>{_("Dependencies")} <Badge isRead>{(totalDependency).toLocaleString()}</Badge></>}
                     isSelected={filter === "dependency"}
                     onChange={() => handleFilterChange("dependency")}
                   />
                   <ToggleGroupItem
-                    text={<>Orphans <Badge isRead>{(orphanCount).toLocaleString()}</Badge></>}
+                    text={<>{_("Orphans")} <Badge isRead>{(orphanCount).toLocaleString()}</Badge></>}
                     isSelected={filter === "orphan"}
                     onChange={() => handleFilterChange("orphan")}
                   />
                   <ToggleGroupItem
-                    text={<><TopologyIcon /> Graph</>}
+                    text={<><TopologyIcon /> {_("Graph")}</>}
                     isSelected={filter === "graph"}
                     onChange={() => handleFilterChange("graph")}
                   />
                 </ToggleGroup>{" "}
                 <HelpPopover
-                  label="package filters"
-                  header="Package filters"
+                  label={_("package filters")}
+                  header={_("Package filters")}
                   body={
                     <Content component={ContentVariants.dl}>
-                      <Content component={ContentVariants.dt}>Explicit</Content>
+                      <Content component={ContentVariants.dt}>{_("Explicit")}</Content>
                       <Content component={ContentVariants.dd}>
-                        Packages whose install reason is explicit. Includes anything installed directly with <code>pacman -S</code>, <code>pacman -U</code> (local .pkg.tar.zst files from makepkg or AUR helpers), and packages later marked explicit with &quot;Mark <em>package</em> as explicitly installed&quot; in their row&apos;s actions menu or their details (<code>pacman -D --asexplicit</code>).
+                        {_("Packages whose install reason is explicit. Includes anything installed directly with")} <code>pacman -S</code>, <code>pacman -U</code> {_('(local .pkg.tar.zst files from makepkg or AUR helpers), and packages later marked explicit with "Mark')} <em>{_("package")}</em> {_('as explicitly installed" in their row\'s actions menu or their details')} (<code>pacman -D --asexplicit</code>).
                       </Content>
-                      <Content component={ContentVariants.dt}>Dependencies</Content>
+                      <Content component={ContentVariants.dt}>{_("Dependencies")}</Content>
                       <Content component={ContentVariants.dd}>
-                        Packages installed automatically to satisfy another package&apos;s requirements.
+                        {_("Packages installed automatically to satisfy another package's requirements.")}
                       </Content>
-                      <Content component={ContentVariants.dt}>Orphans</Content>
+                      <Content component={ContentVariants.dt}>{_("Orphans")}</Content>
                       <Content component={ContentVariants.dd}>
-                        Packages installed as dependencies that are no longer required by any other package.
+                        {_("Packages installed as dependencies that are no longer required by any other package.")}
                       </Content>
                     </Content>
                   }
@@ -581,11 +582,11 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
               <ToolbarFilter
                 labels={repoChip}
                 deleteLabel={(category) => clearChipFilter(String(category))}
-                categoryName={REPO_CATEGORY}
+                categoryName={_(REPO_CATEGORY)}
                 showToolbarItem={filter !== "orphan" && filter !== "graph"}
               >
                 <Select
-                  aria-label="Filter by repository"
+                  aria-label={_("Filter by repository")}
                   isOpen={repoSelectOpen}
                   selected={repoFilter}
                   onSelect={(_event, value) => {
@@ -599,14 +600,14 @@ export const PackageList: React.FC<PackageListProps> = ({ routeOptions, onRouteC
                       ref={toggleRef}
                       onClick={() => setRepoSelectOpen(!repoSelectOpen)}
                       isExpanded={repoSelectOpen}
-                      aria-label="Filter by repository"
+                      aria-label={_("Filter by repository")}
                     >
-                      {repoFilter === "all" ? "All repositories" : repoFilter}
+                      {repoFilter === "all" ? _("All repositories") : repoFilter}
                     </MenuToggle>
                   )}
                 >
                   <SelectList>
-                    <SelectOption value="all">All repositories</SelectOption>
+                    <SelectOption value="all">{_("All repositories")}</SelectOption>
                     {(repositories || []).map((repo) => (
                       <SelectOption key={repo} value={repo}>
                         {repo}

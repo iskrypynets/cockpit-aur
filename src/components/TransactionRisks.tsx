@@ -10,6 +10,7 @@ import type {
 } from "../api";
 import { listNames } from "../transactionTotals";
 import { useNavigation } from "../contexts/NavigationContext";
+import { _ } from "../i18n";
 
 export interface Risks {
   conflicts: ConflictInfo[];
@@ -49,14 +50,14 @@ export function formatAtLeast(bytes: number): string {
 
 /** "Free at least 1.20 GiB on /usr." */
 export function freeAtLeast(disk: DiskSpaceShortfall): string {
-  return `Free at least ${formatAtLeast(disk.deficit)} on ${disk.mount}.`;
+  return _("Free at least {size} on {mount}.", { size: formatAtLeast(disk.deficit), mount: disk.mount });
 }
 
 /** Whether cleaning the package cache helps on the short filesystem. */
 export function cacheHint(disk: DiskSpaceShortfall): string {
   return disk.holds_cache
-    ? `Cleaning the package cache frees space on ${disk.mount}.`
-    : `The package cache is on another filesystem, so cleaning it does not free space on ${disk.mount}.`;
+    ? _("Cleaning the package cache frees space on {mount}.", { mount: disk.mount })
+    : _("The package cache is on another filesystem, so cleaning it does not free space on {mount}.", { mount: disk.mount });
 }
 
 const isBlock = (w: PreflightWarning) => w.blocking;
@@ -66,7 +67,7 @@ const needsTick = (w: PreflightWarning) => !isBlock(w) && (w.severity === "warni
 /** One reason per blocking warning, e.g. "Not enough free space on /usr. Free at least 1.20 GiB on /usr. …". */
 export function blockingReasons(risks: Risks): string[] {
   return [
-    ...(risks.importKeys.length > 0 ? ["Verify and import the signing keys before retrying."] : []),
+    ...(risks.importKeys.length > 0 ? [_("Verify and import the signing keys before retrying.")] : []),
     ...risks.warnings.filter(isBlock).map((w) =>
       w.disk ? `${w.title}. ${freeAtLeast(w.disk)} ${cacheHint(w.disk)}` : `${w.title}.`
     ),
@@ -76,14 +77,19 @@ export function blockingReasons(risks: Risks): string[] {
 export function requiredAcknowledgements(risks: Risks): Acknowledgement[] {
   const acks: Acknowledgement[] = [];
   if (risks.removals.length > 0) {
-    acks.push({ id: "removals", label: `Remove ${listNames(risks.removals)}` });
+    acks.push({ id: "removals", label: _("Remove {names}", { names: listNames(risks.removals) }) });
   }
   if (risks.conflicts.length > 0 && !conflictsFoldIntoRemovals(risks)) {
-    const pairs = risks.conflicts.map((c) => `${c.package1} with ${c.package2}`);
-    acks.push({ id: "conflicts", label: `Resolve ${risks.conflicts.length === 1 ? "the conflict" : "conflicts"} of ${listNames(pairs)}` });
+    const pairs = risks.conflicts.map((c) => _("{pkg1} with {pkg2}", { pkg1: c.package1, pkg2: c.package2 }));
+    acks.push({
+      id: "conflicts",
+      label: risks.conflicts.length === 1
+        ? _("Resolve the conflict of {pairs}", { pairs: listNames(pairs) })
+        : _("Resolve conflicts of {pairs}", { pairs: listNames(pairs) }),
+    });
   }
   for (const w of risks.warnings.filter(needsTick)) {
-    acks.push({ id: `warning:${w.id}`, label: `Proceed despite: ${w.title}` });
+    acks.push({ id: `warning:${w.id}`, label: _("Proceed despite: {title}", { title: w.title }) });
   }
   return acks;
 }
@@ -128,7 +134,7 @@ export function useRiskAcknowledgement(risks: Risks): RiskAcknowledgement {
 
 /** Reason for an aria-disabled commit button: each block, then each unset tick. */
 export function acknowledgementReason(missing: string[], blocked: string[] = []): string | undefined {
-  const parts = [...blocked, ...(missing.length > 0 ? [`Confirm first: ${missing.join("; ")}`] : [])];
+  const parts = [...blocked, ...(missing.length > 0 ? [_("Confirm first: {items}", { items: missing.join("; ") })] : [])];
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
@@ -163,11 +169,11 @@ export const TransactionRisks: React.FC<TransactionRisksProps> = ({ risks, ackno
   return (
     <>
       {risks.removals.length > 0 && (
-        <Alert component="h2" variant="danger" title="Packages will be removed" isInline className="pf-v6-u-mt-md">
+        <Alert component="h2" variant="danger" title={_("Packages will be removed")} isInline className="pf-v6-u-mt-md">
           <Content component={ContentVariants.p}>
             {folded
-              ? "These packages are removed to resolve the conflicts below:"
-              : "These packages will be removed:"}
+              ? _("These packages are removed to resolve the conflicts below:")
+              : _("These packages will be removed:")}
           </Content>
           <List>
             {risks.removals.map((pkg) => <ListItem key={pkg}>{pkg}</ListItem>)}
@@ -177,15 +183,15 @@ export const TransactionRisks: React.FC<TransactionRisksProps> = ({ risks, ackno
       )}
 
       {risks.conflicts.length > 0 && (
-        <Alert component="h2" variant="warning" title="Package conflicts" isInline className="pf-v6-u-mt-md">
+        <Alert component="h2" variant="warning" title={_("Package conflicts")} isInline className="pf-v6-u-mt-md">
           <Content component={ContentVariants.p}>
             {folded
-              ? "Each conflict is resolved by removing a package listed above:"
-              : "These conflicts are resolved automatically:"}
+              ? _("Each conflict is resolved by removing a package listed above:")
+              : _("These conflicts are resolved automatically:")}
           </Content>
           <List>
             {risks.conflicts.map((c) => (
-              <ListItem key={`${c.package1}:${c.package2}`}>{`${c.package1} conflicts with ${c.package2}`}</ListItem>
+              <ListItem key={`${c.package1}:${c.package2}`}>{_("{pkg1} conflicts with {pkg2}", { pkg1: c.package1, pkg2: c.package2 })}</ListItem>
             ))}
           </List>
           {tick("conflicts")}
@@ -193,9 +199,9 @@ export const TransactionRisks: React.FC<TransactionRisksProps> = ({ risks, ackno
       )}
 
       {risks.importKeys.length > 0 && (
-        <Alert component="h2" variant="warning" title="Signing keys require verification" isInline className="pf-v6-u-mt-md">
+        <Alert component="h2" variant="warning" title={_("Signing keys require verification")} isInline className="pf-v6-u-mt-md">
           <Content component={ContentVariants.p}>
-            Verify these fingerprints and import the keys with pacman-key before retrying. This page does not import signing keys automatically.
+            {_("Verify these fingerprints and import the keys with pacman-key before retrying. This page does not import signing keys automatically.")}
           </Content>
           <List>
             {risks.importKeys.map((k) => (
@@ -219,7 +225,7 @@ export const TransactionRisks: React.FC<TransactionRisksProps> = ({ risks, ackno
                 onViewCache(w.disk ? { deficit: w.disk.deficit, mount: w.disk.mount } : undefined);
               }}
             >
-              Open Cache
+              {_("Open Cache")}
             </AlertActionLink>
           )}
         >
@@ -239,22 +245,22 @@ export const TransactionRisks: React.FC<TransactionRisksProps> = ({ risks, ackno
       ))}
 
       {risks.replacements.length > 0 && (
-        <Alert component="h2" variant="info" title="Package replacements" isInline className="pf-v6-u-mt-md">
+        <Alert component="h2" variant="info" title={_("Package replacements")} isInline className="pf-v6-u-mt-md">
           <List>
             {risks.replacements.map((r) => (
-              <ListItem key={`${r.old_package}:${r.new_package}`}>{`${r.new_package} replaces ${r.old_package}`}</ListItem>
+              <ListItem key={`${r.old_package}:${r.new_package}`}>{_("{newPkg} replaces {oldPkg}", { newPkg: r.new_package, oldPkg: r.old_package })}</ListItem>
             ))}
           </List>
         </Alert>
       )}
 
       {risks.providers.length > 0 && (
-        <Alert component="h2" variant="info" title="Provider choices" isInline className="pf-v6-u-mt-md">
+        <Alert component="h2" variant="info" title={_("Provider choices")} isInline className="pf-v6-u-mt-md">
           <List>
             {risks.providers.map((p) => (
               <ListItem key={p.dependency}>
                 {`${p.dependency}: ${p.providers[0] ?? ""}`}
-                {p.providers.length > 1 && ` (also provided by ${p.providers.slice(1).join(", ")})`}
+                {p.providers.length > 1 && ` ${_("(also provided by {providers})", { providers: p.providers.slice(1).join(", ") })}`}
               </ListItem>
             ))}
           </List>

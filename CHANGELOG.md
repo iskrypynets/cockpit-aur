@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.4] - 2026-12-08
+
+### Added
+- **Full Ukrainian (`uk_UA.UTF-8`) localization synced with Cockpit shell language** (`src/i18n/`, `src/timeFormat.ts`, `src/utils.ts`, `src/components/*`):
+  - Automatically follows the Cockpit shell language (`cockpit.language` / `CockpitLang` cookie), defaulting to English when not Ukrainian.
+  - Added an **Interface Language** selector (*Auto (Cockpit shell)* / *English* / *Українська*) in `SettingsModal`.
+  - Localized relative timestamps, full dates, Ukrainian plural rules, and all views, drawers, banners, and modals.
+
+### Changed
+- **Tabbed History view (`Pacman` / `AUR`)** (`src/components/HistoryView.tsx`, `src/components/AurHistoryCard.tsx`):
+  - Split Pacman transaction history and AUR operations history into dedicated sub-tabs (`Pacman` active by default, `AUR` with count/error badge and dedicated search filter) so recent Pacman updates are immediately visible without scrolling past AUR history.
+
 ## [0.6.3] - 2026-12-08
 
 ### Changed

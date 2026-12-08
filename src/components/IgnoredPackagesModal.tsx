@@ -55,6 +55,7 @@ import { useMutationGate } from "../hooks/useMutationGate";
 import { GatedButton } from "./GatedButton";
 import { UndoAlert } from "./UndoAlert";
 import { useAnnounce } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 import { ErrorDetails } from "./ErrorDetails";
 
 type IgnoreChange = { name: string; ignored: boolean };
@@ -92,7 +93,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
   const [lastChange, setLastChange] = useState<IgnoreChange | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const pendingFocus = useRef<{ row: string | null } | null>(null);
-  const gate = useMutationGate("change ignored packages", { permission: useAdminPermission() });
+  const gate = useMutationGate(_("change ignored packages"), { permission: useAdminPermission() });
 
   const announce = useAnnounce();
 
@@ -115,7 +116,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
     setLoading(true);
     try {
       const response = await listIgnoredPackages();
-      if (response.packages === null) throw new Error("Saved package ignores are unavailable");
+      if (response.packages === null) throw new Error(_("Saved package ignores are unavailable"));
       setIgnoredPackages(response.packages);
       loadedRef.current = true;
       setLoaded(true);
@@ -125,7 +126,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
     } catch (ex) {
       setLoadError(ex instanceof Error ? ex.message : String(ex));
       setLoadErrorDetails(ex instanceof BackendError ? ex.details : undefined);
-      if (!loadedRef.current) announce("Could not load ignored packages");
+      if (!loadedRef.current) announce(_("Could not load ignored packages"));
       return null;
     } finally {
       setLoading(false);
@@ -231,9 +232,9 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
   const matchesFilter = (pkg: string) => pkg.toLowerCase().includes(searchFilter.toLowerCase());
   const filteredPackages = ignoredPackages.filter(matchesFilter);
   const busy = adding || removing !== null;
-  const loadBlock = !loaded ? "Load the ignored packages first"
-    : loadError !== null ? "Reload the ignored packages before changing them"
-      : loading ? "Wait for the ignored packages to load" : undefined;
+  const loadBlock = !loaded ? _("Load the ignored packages first")
+    : loadError !== null ? _("Reload the ignored packages before changing them")
+      : loading ? _("Wait for the ignored packages to load") : undefined;
 
   const applyChange = async (change: IgnoreChange): Promise<string[] | null> => {
     const { name, ignored } = change;
@@ -242,7 +243,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
     } catch (ex) {
       setLastChange(null);
       setError({
-        title: ignored ? `Could not ignore ${name}` : `Could not unignore ${name}`,
+        title: ignored ? _("Could not ignore {name}", { name }) : _("Could not unignore {name}", { name }),
         message: ex instanceof Error ? ex.message : String(ex),
       });
       return null;
@@ -380,7 +381,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
           }}
           autoComplete="off"
           innerRef={textInputRef}
-          placeholder="Search for package…"
+          placeholder={_("Search for package…")}
           role="combobox"
           isExpanded={typeaheadOpen}
           aria-controls="ignored-packages-typeahead"
@@ -392,7 +393,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
             <Button
               variant="plain"
               onClick={handleTypeaheadClear}
-              aria-label="Clear input"
+              aria-label={_("Clear input")}
             >
               <TimesIcon />
             </Button>
@@ -409,7 +410,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
       onClose={onClose}
       aria-labelledby={titleId}
     >
-      <ModalHeader title="Ignored packages" labelId={titleId} />
+      <ModalHeader title={_("Ignored packages")} labelId={titleId} />
       <ModalBody>
         <AlertGroup isLiveRegion>
           {error && (
@@ -427,11 +428,11 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
             <Alert
               component="h2"
               variant="danger"
-              title="Could not load ignored packages"
+              title={_("Could not load ignored packages")}
               isInline
               className="pf-v6-u-mb-md"
               actionLinks={
-                <AlertActionLink onClick={retryLoad}>Try again</AlertActionLink>
+                <AlertActionLink onClick={retryLoad}>{_("Try again")}</AlertActionLink>
               }
             >
               {sanitizeErrorMessage(loadError)}
@@ -444,7 +445,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
           title={lastChange && ignoreNotice(lastChange.name, lastChange.ignored)}
           onUndo={handleUndo}
           gate={gate}
-          disabledReason={loadBlock || (busy && "Wait for the current change to finish")}
+          disabledReason={loadBlock || (busy && _("Wait for the current change to finish"))}
           onClose={() => setLastChange(null)}
         />
 
@@ -466,10 +467,10 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
                     <SelectList>
                       {loadingSuggestions ? (
                         <SelectOption isDisabled>
-                          <Spinner size="sm" /> Searching…
+                          <Spinner size="sm" /> {_("Searching…")}
                         </SelectOption>
                       ) : suggestions.length === 0 && typeaheadValue.length >= 2 ? (
-                        <SelectOption isDisabled>No packages found</SelectOption>
+                        <SelectOption isDisabled>{_("No packages found")}</SelectOption>
                       ) : (
                         suggestions.map((pkg, index) => {
                           const isIgnored = ignoredPackages.includes(pkg.name);
@@ -480,7 +481,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
                               value={pkg.name}
                               isFocused={focusedSuggestion === index}
                               isDisabled={isIgnored}
-                              description={`${pkg.version} - ${pkg.repository}${isIgnored ? " (already ignored)" : ""}`}
+                              description={`${pkg.version} - ${pkg.repository}${isIgnored ? ` ${_("(already ignored)")}` : ""}`}
                             >
                               {pkg.name}
                             </SelectOption>
@@ -497,12 +498,12 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
                     isLoading={adding}
                     gate={gate}
                     disabledReason={
-                      loadBlock || (!selectedPackage ? "Choose a package to ignore"
-                        : ignoredPackages.includes(selectedPackage.name) ? `${selectedPackage.name} is already ignored`
-                          : busy && "Wait for the current change to finish")
+                      loadBlock || (!selectedPackage ? _("Choose a package to ignore")
+                        : ignoredPackages.includes(selectedPackage.name) ? _("{name} is already ignored", { name: selectedPackage.name })
+                          : busy && _("Wait for the current change to finish"))
                     }
                   >
-                    Ignore package
+                    {_("Ignore package")}
                   </GatedButton>
                 </FlexItem>
               </Flex>
@@ -516,7 +517,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
               {loadingPreview ? (
                 <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }}>
                   <Spinner size="md" />
-                  <span>Loading package info…</span>
+                  <span>{_("Loading package info…")}</span>
                 </Flex>
               ) : previewPackage ? (
                 <>
@@ -559,8 +560,8 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
               <ToolbarItem>
                 <SearchInput
                   ref={filterInputRef}
-                  aria-label="Filter ignored packages"
-                  placeholder="Filter ignored…"
+                  aria-label={_("Filter ignored packages")}
+                  placeholder={_("Filter ignored…")}
                   value={searchFilter}
                   onChange={(_event, value) => setSearchFilter(value)}
                   onClear={() => setSearchFilter("")}
@@ -575,7 +576,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
             headingLevel="h2"
             icon={ExclamationCircleIcon}
             status="danger"
-            titleText="Could not load ignored packages"
+            titleText={_("Could not load ignored packages")}
           >
             <EmptyStateBody>
               {sanitizeErrorMessage(loadError)}
@@ -583,38 +584,37 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
             </EmptyStateBody>
             <EmptyStateActions>
               <Button variant="secondary" onClick={retryLoad} isLoading={loading}>
-                Try again
+                {_("Try again")}
               </Button>
             </EmptyStateActions>
           </EmptyState>
         ) : !loaded || (loading && ignoredPackages.length === 0) ? (
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading ignored packages" />
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading ignored packages")} />
         ) : ignoredPackages.length === 0 ? (
-          <EmptyState headingLevel="h2" titleText="No ignored packages">
+          <EmptyState headingLevel="h2" titleText={_("No ignored packages")}>
             <EmptyStateBody>
-              Ignored packages will be excluded from system upgrades.
-              Search for a package above to ignore it.
+              {_("Ignored packages will be excluded from system upgrades. Search for a package above to ignore it.")}
             </EmptyStateBody>
           </EmptyState>
         ) : (
-          <Table aria-label="Ignored packages" variant="compact" aria-busy={loading}>
+          <Table aria-label={_("Ignored packages")} variant="compact" aria-busy={loading}>
             <Thead>
               <Tr>
-                <Th>Package</Th>
-                <Th>Version</Th>
-                <Th screenReaderText="Actions" />
+                <Th>{_("Package")}</Th>
+                <Th>{_("Version")}</Th>
+                <Th screenReaderText={_("Actions")} />
               </Tr>
             </Thead>
             <Tbody>
               {filteredPackages.map((pkg) => (
                 <Tr key={pkg}>
-                  <Td dataLabel="Package">{pkg}</Td>
-                  <Td dataLabel="Version">
+                  <Td dataLabel={_("Package")}>{pkg}</Td>
+                  <Td dataLabel={_("Version")}>
                     <span style={{ color: packageVersions[pkg] === "not installed" ? "var(--pf-t--global--text--color--subtle)" : undefined }}>
-                      {packageVersions[pkg] || "-"}
+                      {packageVersions[pkg] === "not installed" ? _("not installed") : (packageVersions[pkg] || "-")}
                     </span>
                   </Td>
-                  <Td dataLabel="Actions" isActionCell>
+                  <Td dataLabel={_("Actions")} isActionCell>
                     <GatedButton
                       ref={(el: React.ComponentRef<"button"> | null) => {
                         if (el) rowButtons.current.set(pkg, el);
@@ -622,13 +622,13 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
                       }}
                       variant="link"
                       isInline
-                      aria-label={`Unignore ${pkg}`}
+                      aria-label={_("Unignore {name}", { name: pkg })}
                       onClick={() => handleRemovePackage(pkg)}
                       isLoading={removing === pkg}
                       gate={gate}
-                      disabledReason={loadBlock || (busy && "Wait for the current change to finish")}
+                      disabledReason={loadBlock || (busy && _("Wait for the current change to finish"))}
                     >
-                      Unignore
+                      {_("Unignore")}
                     </GatedButton>
                   </Td>
                 </Tr>
@@ -639,7 +639,7 @@ export const IgnoredPackagesModal: React.FC<IgnoredPackagesModalProps> = ({
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={onClose}>
-          Close
+          {_("Close")}
         </Button>
       </ModalFooter>
     </Modal>

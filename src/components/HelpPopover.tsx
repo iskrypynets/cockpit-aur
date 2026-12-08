@@ -2,6 +2,7 @@ import React from "react";
 import { Button, Popover } from "@patternfly/react-core";
 import { OutlinedQuestionCircleIcon } from "@patternfly/react-icons";
 import type { ThProps } from "@patternfly/react-table";
+import { _ } from "../i18n";
 
 export interface HelpPopoverProps {
   header?: React.ReactNode;
@@ -24,7 +25,7 @@ export const HelpPopover: React.FC<HelpPopoverProps> = ({ header, body, label })
     <Button
       variant="plain"
       hasNoPadding
-      aria-label={`More information about ${label}`}
+      aria-label={_("More information about {label}", { label })}
       icon={<OutlinedQuestionCircleIcon />}
       onClick={stopClick}
       onKeyDown={stopActivationKey}
@@ -40,6 +41,6 @@ export function helpInfo(label: string, body: React.ReactNode, header?: React.Re
   return {
     popover: body,
     popoverProps: header ? { headerContent: header } : undefined,
-    ariaLabel: `More information about ${label}`,
+    ariaLabel: _("More information about {label}", { label }),
   };
 }

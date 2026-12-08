@@ -18,6 +18,7 @@ import {
 import { PreflightResponse, UpdateInfo, formatSize, onSystemChanged } from "../api";
 import { useBackdropClose } from "../hooks/useBackdropClose";
 import { useAnnounce } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 import { plural } from "../utils";
 import {
   beyondSelection,
@@ -56,7 +57,7 @@ export function usePreviewStaleness(watching: boolean, initiallyStale = false): 
       if (staleRef.current) return;
       staleRef.current = true;
       setStaleAt(new Date());
-      announce(PREVIEW_STALE_REASON);
+      announce(_(PREVIEW_STALE_REASON));
     }, ["system", "sync"]);
   }, [watching, announce]);
   const reset = useCallback((stale = false) => {
@@ -68,8 +69,10 @@ export function usePreviewStaleness(watching: boolean, initiallyStale = false): 
 
 export const PreviewStaleAlert: React.FC<{ staleAt: Date | null; className?: string }> = ({ staleAt, className }) =>
   staleAt ? (
-    <Alert component="h2" variant="warning" isInline title={PREVIEW_STALE_REASON} className={className}>
-      {`Packages were installed, removed or synced at ${staleAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refresh the preview before you continue.`}
+    <Alert component="h2" variant="warning" isInline title={_(PREVIEW_STALE_REASON)} className={className}>
+      {_("Packages were installed, removed or synced at {time}. Refresh the preview before you continue.", {
+        time: staleAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      })}
     </Alert>
   ) : null;
 
@@ -136,7 +139,7 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
     acknowledgement.reset();
   }
   const stale = staleness.staleAt !== null;
-  const commitReason = refreshing ? "Refreshing the preview…" : stale ? PREVIEW_STALE_REASON : acknowledgement.reason;
+  const commitReason = refreshing ? _("Refreshing the preview…") : stale ? _(PREVIEW_STALE_REASON) : acknowledgement.reason;
 
   const label = describeUpgrade(preflight ? upgradeCounts(preflight) : { upgrade: 0, install: 0, remove: 0 });
   const totals = preflight ? upgradePreviewTotals(preflight) : null;
@@ -147,12 +150,14 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
   const beyondParts = beyond
     ? [
       ...(pulledInNames.length > 0
-        ? [`${named(pulledInNames, ["package", "packages"])} pulled in (${formatSize(beyond.downloadBytes)} download)`
-          + (pulledInNames.length > INLINE_NAMES ? ", listed first below" : "")]
+        ? [pulledInNames.length > INLINE_NAMES
+          ? _("{items} pulled in ({size} download), listed first below", { items: named(pulledInNames, ["package", "packages"]), size: formatSize(beyond.downloadBytes) })
+          : _("{items} pulled in ({size} download)", { items: named(pulledInNames, ["package", "packages"]), size: formatSize(beyond.downloadBytes) })]
         : []),
       ...(beyond.removeNames.length > 0
-        ? [`${named(beyond.removeNames, ["package", "packages"])} removed`
-          + (beyond.freedBytes > 0 ? ` (${formatSize(beyond.freedBytes)} freed)` : "")]
+        ? [beyond.freedBytes > 0
+          ? _("{items} removed ({size} freed)", { items: named(beyond.removeNames, ["package", "packages"]), size: formatSize(beyond.freedBytes) })
+          : _("{items} removed", { items: named(beyond.removeNames, ["package", "packages"]) })]
         : []),
     ]
     : [];
@@ -172,17 +177,17 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
             <Content component={ContentVariants.p}>
               {totals
                 ? formatTotalsLine(totals)
-                : `Download size ${formatSize(preflight.total_download_size)}`}
+                : _("Download size {size}", { size: formatSize(preflight.total_download_size) })}
             </Content>
             {beyondParts.length > 0 && (
               <Content component={ContentVariants.p}>
-                <strong>Beyond your selection:</strong> {beyondParts.join(" and ")}
+                <strong>{_("Beyond your selection:")}</strong> {beyondParts.join(_(" and "))}
               </Content>
             )}
 
             {skipped.length > 0 && (
-              <Alert component="h2" variant="warning" title="Partial upgrade" isInline className="pf-v6-u-mt-md">
-                {`Skipping ${skipped.join(", ")}. Partial upgrades are unsupported and may cause dependency issues.`}
+              <Alert component="h2" variant="warning" title={_("Partial upgrade")} isInline className="pf-v6-u-mt-md">
+                {_("Skipping {packages}. Partial upgrades are unsupported and may cause dependency issues.", { packages: skipped.join(", ") })}
               </Alert>
             )}
 
@@ -198,7 +203,7 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
 
             {copyText && (
               <ExpandableSection
-                toggleText="Copy as text"
+                toggleText={_("Copy as text")}
                 isExpanded={copyExpanded}
                 onToggle={(_event, expanded) => setCopyExpanded(expanded)}
                 className="pf-v6-u-mt-md"
@@ -208,7 +213,7 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
                     <CodeBlockAction>
                       <ClipboardCopyButton
                         id="preflight-transaction-copy"
-                        aria-label="Copy transaction"
+                        aria-label={_("Copy transaction")}
                         onClick={() => {
                           window.navigator.clipboard?.writeText(copyText).then(() => setCopied(true), () => setCopied(false));
                         }}
@@ -216,7 +221,7 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
                         variant="plain"
                         onTooltipHidden={() => setCopied(false)}
                       >
-                        {copied ? "Copied" : "Copy transaction"}
+                        {copied ? _("Copied") : _("Copy transaction")}
                       </ClipboardCopyButton>
                     </CodeBlockAction>
                   }
@@ -239,11 +244,11 @@ const ConfirmBody: React.FC<Omit<Props, "isOpen">> = ({
         </GatedButton>
         {onRefresh && (stale || acknowledgement.blocked.length > 0) && (
           <Button key="refresh" variant="secondary" onClick={onRefresh} isLoading={refreshing} isAriaDisabled={refreshing}>
-            {stale ? "Refresh preview" : "Check again"}
+            {stale ? _("Refresh preview") : _("Check again")}
           </Button>
         )}
         <Button key="cancel" variant="link" onClick={onClose}>
-          Cancel
+          {_("Cancel")}
         </Button>
       </ModalFooter>
     </Modal>

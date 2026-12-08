@@ -25,6 +25,7 @@ import { TimesIcon } from "@patternfly/react-icons";
 import { BackendError, type KeyringKey, RECEIVE_KEY_BACKEND_TIMEOUT_S, lsignKey, normalizeFingerprint, receiveKey } from "../api";
 import { useAnnounce } from "../contexts/AnnouncerContext";
 import type { MutationGate } from "../hooks/useMutationGate";
+import { _ } from "../i18n";
 import { sanitizeErrorMessage } from "../utils";
 import { ErrorDetails } from "./ErrorDetails";
 import { GatedButton } from "./GatedButton";
@@ -43,9 +44,9 @@ function fingerprintProblem(input: string): string | null {
   const compact = input.replace(/\s+/g, "").replace(/^0x/i, "");
   if (!compact || normalizeFingerprint(input)) return null;
   if (/^[0-9a-f]+$/i.test(compact) && (compact.length === 8 || compact.length === 16)) {
-    return "This is a key id. Enter the full 40-character fingerprint, since a key id can match a different key.";
+    return _("This is a key id. Enter the full 40-character fingerprint, since a key id can match a different key.");
   }
-  return "A fingerprint is 40 hexadecimal characters, such as 3B94 A80E 50A4 77C7 C8E4 4F8A 0FA8 E1BC B1F1 A2C0.";
+  return _("A fingerprint is 40 hexadecimal characters, such as 3B94 A80E 50A4 77C7 C8E4 4F8A 0FA8 E1BC B1F1 A2C0.");
 }
 
 const KEYSERVER_SCHEMES = ["hkps://", "hkp://", "https://", "http://", "ldap://"];
@@ -57,7 +58,7 @@ function keyserverProblem(input: string): string | null {
     const url = new URL(value);
     if (KEYSERVER_SCHEMES.includes(`${url.protocol}//`) && url.hostname && !url.username && !url.password && value.length <= 512 && !/\s/.test(value) && !Array.from(value).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return null;
   } catch { /* Invalid URLs are reported below. */ }
-  return "A keyserver address starts with hkps://, hkp://, https://, http:// or ldap://, such as hkps://keyserver.ubuntu.com.";
+  return _("A keyserver address starts with hkps://, hkp://, https://, http:// or ldap://, such as hkps://keyserver.ubuntu.com.");
 }
 
 /** Fetch-then-sign state for one fingerprint, shared by Add key and Add repository. */
@@ -105,7 +106,7 @@ export function useKeyImport() {
     const server = keyserver.trim();
     try {
       const result = await receiveKey(fingerprint, server || undefined, controller.signal);
-      if (result.key.fingerprint.toUpperCase() !== fingerprint) throw new Error("The keyserver returned a different fingerprint.");
+      if (result.key.fingerprint.toUpperCase() !== fingerprint) throw new Error(_("The keyserver returned a different fingerprint."));
       if (request !== requestRef.current) return;
       setFetched(result.key);
     } catch (ex) {
@@ -129,7 +130,7 @@ export function useKeyImport() {
     try {
       const result = await lsignKey(key.fingerprint, controller.signal);
       if (request !== requestRef.current) return null;
-      if (result.key.fingerprint.toUpperCase() !== key.fingerprint.toUpperCase()) throw new Error("The signed key has a different fingerprint.");
+      if (result.key.fingerprint.toUpperCase() !== key.fingerprint.toUpperCase()) throw new Error(_("The signed key has a different fingerprint."));
       setSigned(result.key);
       setFetched(result.key);
       return result.key;
@@ -194,9 +195,9 @@ export const KeyFetchFields: React.FC<KeyFetchFieldsProps> = ({ importer, label,
     key, fetching, fetchStartedAt, fetchError, fetch,
   } = importer;
   const fetchBlocked = !fingerprint
-    ? "Enter a 40-character fingerprint"
-    : key ? "This key is fetched"
-    : serverProblem ? "Enter a valid keyserver address" : null;
+    ? _("Enter a 40-character fingerprint")
+    : key ? _("This key is fetched")
+    : serverProblem ? _("Enter a valid keyserver address") : null;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!fetching) return;
@@ -204,7 +205,7 @@ export const KeyFetchFields: React.FC<KeyFetchFieldsProps> = ({ importer, label,
     return () => window.clearInterval(timer);
   }, [fetching]);
   const elapsed = fetchStartedAt === null ? 0 : Math.max(0, Math.floor((now - fetchStartedAt) / 1000));
-  const server = keyserver.trim() || "the keyring's configured keyserver";
+  const server = keyserver.trim() || _("the keyring's configured keyserver");
   return (
     <>
       <FormGroup label={label} fieldId={inputId}>
@@ -233,11 +234,11 @@ export const KeyFetchFields: React.FC<KeyFetchFieldsProps> = ({ importer, label,
             <GatedButton
               variant="secondary"
               gate={gate}
-              disabledReason={disabled ? "Signing is under way" : fetchBlocked}
+              disabledReason={disabled ? _("Signing is under way") : fetchBlocked}
               onClick={fetch}
               isLoading={fetching}
             >
-              {fetching ? "Fetching…" : "Fetch"}
+              {fetching ? _("Fetching…") : _("Fetch")}
             </GatedButton>
           </FlexItem>
         </Flex>
@@ -245,23 +246,23 @@ export const KeyFetchFields: React.FC<KeyFetchFieldsProps> = ({ importer, label,
           <HelperText id={helpId}>
             {fetching ? (
               <HelperTextItem>
-                Fetching the key from {server}: {elapsed} s, up to {RECEIVE_KEY_BACKEND_TIMEOUT_S} s.
+                {_("Fetching the key from {server}: {elapsed} s, up to {timeout} s.", { server, elapsed, timeout: RECEIVE_KEY_BACKEND_TIMEOUT_S })}
               </HelperTextItem>
             ) : (
               <HelperTextItem variant={problem ? "error" : "default"}>
-                {problem ?? "Fetching adds the key to the pacman keyring without trusting it."}
+                {problem ?? _("Fetching adds the key to the pacman keyring without trusting it.")}
               </HelperTextItem>
             )}
           </HelperText>
         </FormHelperText>
       </FormGroup>
       <ExpandableSection
-        toggleText="Keyserver"
+        toggleText={_("Keyserver")}
         isExpanded={keyserverOpen || !!serverProblem}
         onToggle={(_event, expanded) => setKeyserverOpen(expanded)}
         className="pf-v6-u-mt-sm"
       >
-        <FormGroup label="Keyserver (optional)" fieldId={keyserverId}>
+        <FormGroup label={_("Keyserver (optional)")} fieldId={keyserverId}>
           <TextInput
             id={keyserverId}
             value={keyserver}
@@ -276,31 +277,31 @@ export const KeyFetchFields: React.FC<KeyFetchFieldsProps> = ({ importer, label,
           <FormHelperText>
             <HelperText id={keyserverHelpId}>
               <HelperTextItem variant={serverProblem ? "error" : "default"}>
-                {serverProblem ?? "Leave empty to use the keyring's configured keyserver."}
+                {serverProblem ?? _("Leave empty to use the keyring's configured keyserver.")}
               </HelperTextItem>
             </HelperText>
           </FormHelperText>
         </FormGroup>
       </ExpandableSection>
       {fetchError && (
-        <Alert component="h2" variant="danger" isInline isPlain title="Key not fetched">
+        <Alert component="h2" variant="danger" isInline isPlain title={_("Key not fetched")}>
           {sanitizeErrorMessage(fetchError)}
           <ErrorDetails details={importer.fetchErrorDetails} />
         </Alert>
       )}
       {key && (
-        <div role="group" aria-label="Fetched key">
+        <div role="group" aria-label={_("Fetched key")}>
           <DescriptionList isCompact isHorizontal>
             <DescriptionListGroup>
-              <DescriptionListTerm>User ID</DescriptionListTerm>
-              <DescriptionListDescription>{key.uid || "None"}</DescriptionListDescription>
+              <DescriptionListTerm>{_("User ID")}</DescriptionListTerm>
+              <DescriptionListDescription>{key.uid || _("None")}</DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
-              <DescriptionListTerm>Fingerprint</DescriptionListTerm>
+              <DescriptionListTerm>{_("Fingerprint")}</DescriptionListTerm>
               <DescriptionListDescription><code>{formatFingerprint(key.fingerprint)}</code></DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
-              <DescriptionListTerm>Trust</DescriptionListTerm>
+              <DescriptionListTerm>{_("Trust")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <Label isCompact color={isTrustedKey(key) ? "green" : "grey"}>{key.trust}</Label>
               </DescriptionListDescription>
@@ -328,7 +329,7 @@ export const ImportKeyModal: React.FC<ImportKeyModalProps> = ({ onClose, onSigne
   const announce = useAnnounce();
   const { key, fetched, fetching, signing, signError } = importer;
   const trusted = key ? isTrustedKey(key) : false;
-  const closeBlocked = fetching ? "Fetching cannot be interrupted" : signing ? "Signing cannot be interrupted" : null;
+  const closeBlocked = fetching ? _("Fetching cannot be interrupted") : signing ? _("Signing cannot be interrupted") : null;
 
   const handleSign = async () => {
     if (gate.blocked) return;
@@ -350,23 +351,23 @@ export const ImportKeyModal: React.FC<ImportKeyModalProps> = ({ onClose, onSigne
     >
       {/* Stands in for Modal's own close button, which cannot be aria-disabled. */}
       <div className="pf-v6-c-modal-box__close">
-        <GatedButton variant="plain" aria-label="Close" icon={<TimesIcon />} disabledReason={closeBlocked} onClick={close} />
+        <GatedButton variant="plain" aria-label={_("Close")} icon={<TimesIcon />} disabledReason={closeBlocked} onClick={close} />
       </div>
-      <ModalHeader title="Add key" labelId={titleId} />
+      <ModalHeader title={_("Add key")} labelId={titleId} />
       <ModalBody>
-        <KeyFetchFields importer={importer} label="Key fingerprint" gate={gate} autoFocus disabled={signing} />
+        <KeyFetchFields importer={importer} label={_("Key fingerprint")} gate={gate} autoFocus disabled={signing} />
         {key && trusted && (
-          <Alert component="h2" variant="info" isInline isPlain title="This key is already trusted" className="pf-v6-u-mt-md">
-            pacman accepts packages signed by {keyName(key)}. Nothing needs to be signed.
+          <Alert component="h2" variant="info" isInline isPlain title={_("This key is already trusted")} className="pf-v6-u-mt-md">
+            {_("pacman accepts packages signed by {name}. Nothing needs to be signed.", { name: keyName(key) })}
           </Alert>
         )}
         {key && !trusted && (
-          <Alert component="h2" variant="warning" isInline isPlain title={`Locally sign key for ${keyName(key)}?`} className="pf-v6-u-mt-md">
-            {LSIGN_CONSEQUENCE}
+          <Alert component="h2" variant="warning" isInline isPlain title={_("Locally sign key for {name}?", { name: keyName(key) })} className="pf-v6-u-mt-md">
+            {_(LSIGN_CONSEQUENCE)}
           </Alert>
         )}
         {signError && (
-          <Alert component="h2" variant="danger" isInline isPlain title="Key not signed" className="pf-v6-u-mt-md">
+          <Alert component="h2" variant="danger" isInline isPlain title={_("Key not signed")} className="pf-v6-u-mt-md">
             {sanitizeErrorMessage(signError)}
             <ErrorDetails details={importer.signErrorDetails} />
           </Alert>
@@ -374,19 +375,19 @@ export const ImportKeyModal: React.FC<ImportKeyModalProps> = ({ onClose, onSigne
       </ModalBody>
       <ModalFooter>
         {key && trusted ? (
-          <Button variant="primary" onClick={close}>Close</Button>
+          <Button variant="primary" onClick={close}>{_("Close")}</Button>
         ) : (
           <>
             <GatedButton
               variant="primary"
               gate={gate}
-              disabledReason={!key && "Fetch the key first"}
+              disabledReason={!key && _("Fetch the key first")}
               onClick={handleSign}
               isLoading={signing}
             >
-              {key ? `Locally sign key for ${keyName(key)}` : "Locally sign key"}
+              {key ? _("Locally sign key for {name}", { name: keyName(key) }) : _("Locally sign key")}
             </GatedButton>
-            <GatedButton variant="link" disabledReason={closeBlocked} onClick={close}>Cancel</GatedButton>
+            <GatedButton variant="link" disabledReason={closeBlocked} onClick={close}>{_("Cancel")}</GatedButton>
           </>
         )}
       </ModalFooter>

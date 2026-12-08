@@ -41,7 +41,7 @@ import { bundleVersion, mismatchedBackendVersion } from "../version";
 import { getBackendVersion, onActiveTransactionChanged, onSystemChanged } from "../api";
 import { useAnnounce } from "../contexts/AnnouncerContext";
 import { currentTab, useRoute, type RouteOptions } from "../hooks/useRoute";
-import { useTranslation } from "../i18n/index";
+import { _, useTranslation } from "../i18n";
 
 export type SignoffAvailability =
   | { state: "hidden" }
@@ -227,7 +227,7 @@ export const App: React.FC = () => {
   const closeAppDetails = () => setOptions(withoutDetails(route.options));
 
   const jumpTabs = useMemo(
-    () => TABS.filter((t) => t.slug !== "signoffs" || signoffTabShown),
+    () => TABS.filter((t) => t.slug !== "signoffs" || signoffTabShown).map((t) => ({ ...t, title: _(t.title) })),
     [signoffTabShown],
   );
 
@@ -248,18 +248,18 @@ export const App: React.FC = () => {
     const inDetails = (name: string, item: string) => {
       handleJumpInspect(name, {});
       runJumpCommand([
-        () => findButton(detailsFor(name), (text) => text === "Actions"),
+        () => findButton(detailsFor(name), (text) => text === "Actions" || text === _("Actions")),
         () => findMenuItem(item),
-      ], (missing) => announce(missing === 0 ? `Could not open Actions for ${name}` : `${item} is not available for ${name}`));
+      ], (missing) => announce(missing === 0 ? _("Could not open Actions for {name}", { name }) : _("{item} is not available for {name}", { item, name })));
     };
     return {
       onCheckUpdates: () => {
         goTab("updates");
-        runJumpCommand([() => findButton(tabPanel(0), (text) => UPDATES_CHECK_LABELS.has(text))]);
+        runJumpCommand([() => findButton(tabPanel(0), (text) => UPDATES_CHECK_LABELS.has(text) || text === _("Refresh") || text === _("Check for updates") || text === _("Check again"))]);
       },
       onRankMirrors: () => {
         goTab("mirrors");
-        runJumpCommand([() => findButton(tabPanel(6), (text) => text.startsWith("Rank mirrors"))]);
+        runJumpCommand([() => findButton(tabPanel(6), (text) => text.startsWith("Rank mirrors") || text.startsWith(_("Rank mirrors")))]);
       },
       onReinstall: (name) => inDetails(name, `Reinstall ${name}`),
       onSetInstallReason: (name, reason: InstallReason) => inDetails(name, `Mark ${name} as ${reasonPhrase(reason)}`),
@@ -438,21 +438,19 @@ export const App: React.FC = () => {
           <Alert
             variant="warning"
             isInline
-            title="Reload to finish updating this page"
+            title={_("Reload to finish updating this page")}
             className="pf-v6-u-mb-md"
             actionClose={<AlertActionCloseButton onClose={() => setStaleDismissed(true)} />}
             actionLinks={
-              <AlertActionLink onClick={() => window.location.reload()}>Reload page</AlertActionLink>
+              <AlertActionLink onClick={() => window.location.reload()}>{_("Reload page")}</AlertActionLink>
             }
           >
-            This page was loaded from version {bundleVersion} of cockpit-aur
-            but is talking to backend version {staleBundle}. Reload the page or update the backend binary to match versions.
+            {_("This page was loaded from version {bundleVersion} of cockpit-aur but is talking to backend version {staleBundle}. Reload the page or update the backend binary to match versions.", { bundleVersion: bundleVersion ?? "", staleBundle })}
           </Alert>
         )}
         {signoffsBlocked && credentialsSettled && (
-          <Alert variant="info" isInline title="Signoffs are not available" className="pf-v6-u-mb-md">
-            No ArchWeb credentials were found in the login keyring, so the
-            Signoffs tab is hidden. Showing Updates instead.
+          <Alert variant="info" isInline title={_("Signoffs are not available")} className="pf-v6-u-mb-md">
+            {_("No ArchWeb credentials were found in the login keyring, so the Signoffs tab is hidden. Showing Updates instead.")}
           </Alert>
         )}
         <Flex
@@ -491,7 +489,7 @@ export const App: React.FC = () => {
                 {updateStatus.failed ? (
                   <>
                     {" "}
-                    <Badge isRead screenReaderText="Update check failed">
+                    <Badge isRead screenReaderText={_("Update check failed")}>
                       <ExclamationTriangleIcon aria-hidden="true" color="var(--pf-t--global--icon--color--status--warning--default)" />
                     </Badge>
                   </>
@@ -501,8 +499,8 @@ export const App: React.FC = () => {
                     <Badge
                       isRead={updateStatus.security === 0}
                       screenReaderText={updateStatus.security > 0
-                        ? `updates available, ${updateStatus.security} security`
-                        : "updates available"}
+                        ? _("updates available, {count} security", { count: updateStatus.security })
+                        : _("updates available")}
                     >
                       {updateStatus.count}
                     </Badge>
@@ -513,7 +511,7 @@ export const App: React.FC = () => {
           >
             <TabActiveContext.Provider value={activeTab === 0}>
               {activeTab === 0 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading updates">
+              <ErrorBoundary fallbackTitle={_("Error loading updates")}>
                 <UpdatesView
                   signoffCredentials={signoffCredentials}
                   toSignOff={toSignOff}
@@ -528,7 +526,7 @@ export const App: React.FC = () => {
           <Tab eventKey={1} title={<TabTitleText>{t("tabInstalled")}</TabTitleText>}>
             <TabActiveContext.Provider value={activeTab === 1}>
               {activeTab === 1 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading packages">
+              <ErrorBoundary fallbackTitle={_("Error loading packages")}>
                 <PackageList
                   routeOptions={routeOptionsFor("installed")}
                   onRouteChange={routeChangeHandlers.installed}
@@ -540,7 +538,7 @@ export const App: React.FC = () => {
           <Tab eventKey={2} title={<TabTitleText>{t("tabSearch")}</TabTitleText>}>
             <TabActiveContext.Provider value={activeTab === 2}>
               {activeTab === 2 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading search">
+              <ErrorBoundary fallbackTitle={_("Error loading search")}>
                 <SearchView
                   routeOptions={routeOptionsFor("search")}
                   onRouteChange={routeChangeHandlers.search}
@@ -552,7 +550,7 @@ export const App: React.FC = () => {
           <Tab eventKey={3} title={<TabTitleText>{t("tabHistory")}</TabTitleText>}>
             <TabActiveContext.Provider value={activeTab === 3}>
               {activeTab === 3 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading history">
+              <ErrorBoundary fallbackTitle={_("Error loading history")}>
                 <HistoryView routeOptions={routeOptionsFor("history")} onRouteChange={routeChangeHandlers.history} />
               </ErrorBoundary>
             </TabActiveContext.Provider>
@@ -560,7 +558,7 @@ export const App: React.FC = () => {
           <Tab eventKey={4} title={<TabTitleText>{t("tabCache")}</TabTitleText>}>
             <TabActiveContext.Provider value={activeTab === 4}>
               {activeTab === 4 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading cache">
+              <ErrorBoundary fallbackTitle={_("Error loading cache")}>
                 <CacheView
                   routeOptions={routeOptionsFor("cache")}
                   onRouteChange={routeChangeHandlers.cache}
@@ -574,7 +572,7 @@ export const App: React.FC = () => {
           <Tab eventKey={5} title={<TabTitleText>{t("tabKeyring")}</TabTitleText>}>
             <TabActiveContext.Provider value={activeTab === 5}>
               {activeTab === 5 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading keyring">
+              <ErrorBoundary fallbackTitle={_("Error loading keyring")}>
                 <KeyringView
                   signatureFailure={keyringReturn?.context}
                   onRetryFailed={retryFromKeyring}
@@ -587,7 +585,7 @@ export const App: React.FC = () => {
             <TabActiveContext.Provider value={activeTab === 6}>
               {activeTab === 6 && transactionBanner}
               {visitedTabs.has(6) && (
-                <ErrorBoundary fallbackTitle="Error loading mirrors">
+                <ErrorBoundary fallbackTitle={_("Error loading mirrors")}>
                   <MirrorsView />
                 </ErrorBoundary>
               )}
@@ -596,7 +594,7 @@ export const App: React.FC = () => {
           <Tab eventKey={8} title={<TabTitleText>{t("tabRepositories")}</TabTitleText>}>
             <TabActiveContext.Provider value={activeTab === 8}>
               {activeTab === 8 && transactionBanner}
-              <ErrorBoundary fallbackTitle="Error loading repositories">
+              <ErrorBoundary fallbackTitle={_("Error loading repositories")}>
                 <RepositoriesView />
               </ErrorBoundary>
             </TabActiveContext.Provider>
@@ -610,7 +608,7 @@ export const App: React.FC = () => {
                   {signoffAvailable && !!toSignOff && (
                     <>
                       {" "}
-                      <Badge isRead screenReaderText="to sign off">{toSignOff}</Badge>
+                      <Badge isRead screenReaderText={_("to sign off")}>{toSignOff}</Badge>
                     </>
                   )}
                 </TabTitleText>
@@ -619,7 +617,7 @@ export const App: React.FC = () => {
               <TabActiveContext.Provider value={activeTab === 7}>
                 {activeTab === 7 && transactionBanner}
                 {visitedTabs.has(7) && (
-                  <ErrorBoundary fallbackTitle="Error loading signoffs">
+                  <ErrorBoundary fallbackTitle={_("Error loading signoffs")}>
                     <SignoffsView
                       key={signoffs.state}
                       credentials={signoffCredentials}

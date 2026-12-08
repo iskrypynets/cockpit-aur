@@ -46,6 +46,7 @@ import { useRefreshOnActivate } from "../hooks/useRefreshOnActivate";
 import { useDetailsInline } from "./PackageDetailsDrawer";
 import { LoadErrorState, RefreshFailedAlert, toLoadFailure, type LoadFailure } from "./LoadErrorState";
 import { SEARCH_DEBOUNCE_MS } from "../constants";
+import { _ } from "../i18n";
 
 const GRAPH_HEIGHT = 600;
 
@@ -54,37 +55,37 @@ const Legend: React.FC = () => (
     <FlexItem>
       <Flex gap={{ default: "gapSm" }} alignItems={{ default: "alignItemsCenter" }}>
         <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#0066cc", display: "inline-block" }} />
-        <span style={{ fontSize: "0.875rem" }}>Root package</span>
+        <span style={{ fontSize: "0.875rem" }}>{_("Root package")}</span>
       </Flex>
     </FlexItem>
     <FlexItem>
       <Flex gap={{ default: "gapSm" }} alignItems={{ default: "alignItemsCenter" }}>
         <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#3e8635", display: "inline-block" }} />
-        <span style={{ fontSize: "0.875rem" }}>Explicit</span>
+        <span style={{ fontSize: "0.875rem" }}>{_("Explicit")}</span>
       </Flex>
     </FlexItem>
     <FlexItem>
       <Flex gap={{ default: "gapSm" }} alignItems={{ default: "alignItemsCenter" }}>
         <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#f0ab00", display: "inline-block" }} />
-        <span style={{ fontSize: "0.875rem" }}>Dependency</span>
+        <span style={{ fontSize: "0.875rem" }}>{_("Dependency")}</span>
       </Flex>
     </FlexItem>
     <FlexItem>
       <Flex gap={{ default: "gapSm" }} alignItems={{ default: "alignItemsCenter" }}>
         <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#6a6e73", display: "inline-block" }} />
-        <span style={{ fontSize: "0.875rem" }}>Not installed</span>
+        <span style={{ fontSize: "0.875rem" }}>{_("Not installed")}</span>
       </Flex>
     </FlexItem>
     <FlexItem>
       <Flex gap={{ default: "gapSm" }} alignItems={{ default: "alignItemsCenter" }}>
         <span style={{ width: 24, height: 2, backgroundColor: "#6a6e73", display: "inline-block" }} />
-        <span style={{ fontSize: "0.875rem" }}>Required</span>
+        <span style={{ fontSize: "0.875rem" }}>{_("Required")}</span>
       </Flex>
     </FlexItem>
     <FlexItem>
       <Flex gap={{ default: "gapSm" }} alignItems={{ default: "alignItemsCenter" }}>
         <span style={{ width: 24, height: 0, borderTop: "2px dashed #6a6e73", display: "inline-block" }} />
-        <span style={{ fontSize: "0.875rem" }}>Optional</span>
+        <span style={{ fontSize: "0.875rem" }}>{_("Optional")}</span>
       </Flex>
     </FlexItem>
   </Flex>
@@ -93,10 +94,10 @@ const Legend: React.FC = () => (
 type GraphViewMode = "graph" | "list";
 
 const RELATION_TEXT: Record<string, (parent: string) => string> = {
-  depends: (parent) => `dependency of ${parent}`,
-  optdepends: (parent) => `optional dependency of ${parent}`,
-  required_by: (parent) => `requires ${parent}`,
-  optional_for: (parent) => `optionally requires ${parent}`,
+  depends: (parent) => _("dependency of {parent}", { parent }),
+  optdepends: (parent) => _("optional dependency of {parent}", { parent }),
+  required_by: (parent) => _("requires {parent}", { parent }),
+  optional_for: (parent) => _("optionally requires {parent}", { parent }),
 };
 
 const REVERSE_EDGE_TYPES = new Set(["required_by", "optional_for"]);
@@ -120,8 +121,8 @@ export function buildDependencyList(nodes: DependencyNode[], edges: DependencyEd
     outgoing.set(from, list);
   }
   const describe = (n: DependencyNode, relation: string) =>
-    [`${n.name} ${n.version}`, relation, n.installed ? null : "not installed"].filter(Boolean).join(", ");
-  const rootItem: ListNode = { node: root, label: describe(root, "centre package"), children: [] };
+    [`${n.name} ${n.version}`, relation, n.installed ? null : _("not installed")].filter(Boolean).join(", ");
+  const rootItem: ListNode = { node: root, label: describe(root, _("centre package")), children: [] };
   const seen = new Set([rootId]);
   const queue = [rootItem];
   while (queue.length > 0) {
@@ -192,7 +193,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
   const optionsToggleRef = useRef<ToolbarToggleGroup>(null);
   // PatternFly hardcodes the collapsed toggle's name as "Show Filters".
   useLayoutEffect(() => {
-    optionsToggleRef.current?.toggleRef.current?.setAttribute("aria-label", "Show graph options");
+    optionsToggleRef.current?.toggleRef.current?.setAttribute("aria-label", _("Show graph options"));
   });
   const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
 
@@ -202,7 +203,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
     setEdges(response.edges);
     setRootId(response.root);
     setWarnings(response.max_depth_reached && depthVal >= 5
-      ? [...response.warnings, "Maximum depth reached. Some dependencies may not be shown."]
+      ? [...response.warnings, _("Maximum depth reached. Some dependencies may not be shown.")]
       : response.warnings);
   }, []);
 
@@ -362,7 +363,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
             handleNodeDoubleClick(item.node);
           }}
         >
-          Centre on {item.node.name}
+          {_("Centre on {name}", { name: item.node.name })}
         </Button>
       ),
       children: item.children.length > 0 ? item.children.map(toItem) : undefined,
@@ -454,7 +455,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
   const handleSearch = () => {
     const query = sanitizeSearchInput(searchInput);
     if (!query) {
-      setInputError("Please enter a package name");
+      setInputError(_("Please enter a package name"));
       return;
     }
     setTypeaheadOpen(false);
@@ -525,7 +526,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
       )}
       {refreshError && !loadError && (
         <RefreshFailedAlert
-          what="dependency graph"
+          what={_("dependency graph")}
           error={refreshError.message}
           details={refreshError.details}
           onRetry={() => { void refreshTree(); }}
@@ -535,7 +536,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
       {warnings.length > 0 && (
         <Alert
           variant="warning"
-          title="Warnings"
+          title={_("Warnings")}
           className="pf-v6-u-mb-md"
         >
           <ul style={{ margin: 0, paddingLeft: "1.5em" }}>
@@ -581,7 +582,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                         }}
                         autoComplete="off"
                         innerRef={textInputRef}
-                        placeholder="Search packages…"
+                        placeholder={_("Search packages…")}
                         role="combobox"
                         isExpanded={typeaheadOpen}
                         aria-controls="dependency-package-search"
@@ -591,7 +592,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                           <Button
                             variant="plain"
                             onClick={handleSearchClear}
-                            aria-label="Clear input"
+                            aria-label={_("Clear input")}
                           >
                             <TimesIcon />
                           </Button>
@@ -604,7 +605,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                 <SelectList>
                   {loadingSuggestions ? (
                     <SelectOption isDisabled>
-                      <Spinner size="sm" /> Searching…
+                      <Spinner size="sm" /> {_("Searching…")}
                     </SelectOption>
                   ) : (
                     suggestions.map((pkg) => (
@@ -613,7 +614,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                           <FlexItem>
                             <span style={{ fontWeight: 500 }}>{pkg.name}</span>
                             {pkg.installed && (
-                              <Label color="green" isCompact style={{ marginLeft: 8 }}>installed</Label>
+                              <Label color="green" isCompact style={{ marginLeft: 8 }}>{_("installed")}</Label>
                             )}
                           </FlexItem>
                           <FlexItem>
@@ -631,7 +632,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
             <ToolbarToggleGroup ref={optionsToggleRef} toggleIcon={<FilterIcon />} breakpoint="md">
               <ToolbarItem>
                 <Flex alignItems={{ default: "alignItemsCenter" }} gap={{ default: "gapMd" }}>
-                  <span style={{ whiteSpace: "nowrap" }}>Depth</span>
+                  <span style={{ whiteSpace: "nowrap" }}>{_("Depth")}</span>
                   <div style={{ width: "12rem", maxWidth: "100%", flexShrink: 0 }}>
                     <Slider
                       value={depth}
@@ -641,14 +642,14 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                       onChange={handleDepthChange}
                       showBoundaries={false}
                       hasTooltipOverThumb
-                      thumbAriaLabel="Depth"
+                      thumbAriaLabel={_("Depth")}
                     />
                   </div>
                 </Flex>
               </ToolbarItem>
               <ToolbarItem>
                 <Flex alignItems={{ default: "alignItemsCenter" }} gap={{ default: "gapMd" }}>
-                  <span style={{ whiteSpace: "nowrap" }}>Optional depth</span>
+                  <span style={{ whiteSpace: "nowrap" }}>{_("Optional depth")}</span>
                   <div style={{ width: "12rem", maxWidth: "100%", flexShrink: 0 }}>
                     <Slider
                       value={optionalDepth}
@@ -658,25 +659,25 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                       onChange={handleOptionalDepthChange}
                       showBoundaries={false}
                       hasTooltipOverThumb
-                      thumbAriaLabel="Optional dependency depth"
+                      thumbAriaLabel={_("Optional dependency depth")}
                     />
                   </div>
                 </Flex>
               </ToolbarItem>
               <ToolbarItem>
-                <ToggleGroup aria-label="Direction">
+                <ToggleGroup aria-label={_("Direction")}>
                   <ToggleGroupItem
-                    text="Forward"
+                    text={_("Forward")}
                     isSelected={direction === "forward"}
                     onChange={() => handleDirectionChange("forward")}
                   />
                   <ToggleGroupItem
-                    text="Reverse"
+                    text={_("Reverse")}
                     isSelected={direction === "reverse"}
                     onChange={() => handleDirectionChange("reverse")}
                   />
                   <ToggleGroupItem
-                    text="Both"
+                    text={_("Both")}
                     isSelected={direction === "both"}
                     onChange={() => handleDirectionChange("both")}
                   />
@@ -684,14 +685,14 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
               </ToolbarItem>
             </ToolbarToggleGroup>
             <ToolbarItem>
-              <ToggleGroup aria-label="View">
+              <ToggleGroup aria-label={_("View")}>
                 <ToggleGroupItem
-                  text="Graph"
+                  text={_("Graph")}
                   isSelected={viewMode === "graph"}
                   onChange={() => handleViewModeChange("graph")}
                 />
                 <ToggleGroupItem
-                  text="List"
+                  text={_("List")}
                   isSelected={viewMode === "list"}
                   onChange={() => handleViewModeChange("list")}
                 />
@@ -701,12 +702,12 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
               <>
                 <ToolbarItem>
                   <Button variant="secondary" icon={<ExpandIcon />} onClick={() => fitToContent()}>
-                    Fit
+                    {_("Fit")}
                   </Button>
                 </ToolbarItem>
                 <ToolbarItem>
                   <Button variant="secondary" icon={<SyncAltIcon />} onClick={resetView}>
-                    Reset View
+                    {_("Reset View")}
                   </Button>
                 </ToolbarItem>
               </>
@@ -716,11 +717,11 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
 
         {loading ? (
           <div className="pf-v6-u-p-xl pf-v6-u-text-align-center">
-            <Spinner /> Loading dependency tree…
+            <Spinner /> {_("Loading dependency tree…")}
           </div>
         ) : loadError ? (
           <LoadErrorState
-            what={`dependencies of ${loadError.name}`}
+            what={_("dependencies of {name}", { name: loadError.name })}
             error={loadError.failure.message}
             code={loadError.failure.code}
             details={loadError.failure.details}
@@ -728,9 +729,9 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
             headingLevel="h3"
           />
         ) : !hasSearched ? null : nodes.length === 0 ? (
-          <EmptyState headingLevel="h3" titleText="Package not found" icon={TopologyIcon}>
+          <EmptyState headingLevel="h3" titleText={_("Package not found")} icon={TopologyIcon}>
             <EmptyStateBody>
-              The package was not found in the local or sync databases.
+              {_("The package was not found in the local or sync databases.")}
             </EmptyStateBody>
           </EmptyState>
         ) : (
@@ -740,10 +741,10 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                 <ToolbarItem>
                   <Flex gap={{ default: "gapMd" }}>
                     <FlexItem>
-                      <Label color="blue">{nodes.length} nodes</Label>
+                      <Label color="blue">{_("{count} nodes", { count: nodes.length })}</Label>
                     </FlexItem>
                     <FlexItem>
-                      <Label color="grey">{edges.length} edges</Label>
+                      <Label color="grey">{_("{count} edges", { count: edges.length })}</Label>
                     </FlexItem>
                   </Flex>
                 </ToolbarItem>
@@ -752,7 +753,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
             {viewMode === "list" && (
               <div ref={listRef} onKeyDown={handleListKeyDown}>
                 <TreeView
-                  aria-label={`Dependencies of ${rootId}`}
+                  aria-label={_("Dependencies of {name}", { name: rootId })}
                   data={listData}
                   hasSelectableNodes
                   hasGuides
@@ -761,7 +762,7 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                   activeItems={shownId ? [{ id: `dependency-list-${shownId}`, name: "" }] : []}
                 />
                 <p style={{ fontSize: "0.875rem", color: "var(--pf-t--global--text--color--subtle)", marginTop: "0.5rem" }}>
-                  Arrow keys move between packages. Enter opens details. Right arrow reaches &quot;Centre on&quot; to explore from that package.
+                  {_('Arrow keys move between packages. Enter opens details. Right arrow reaches "Centre on" to explore from that package.')}
                 </p>
               </div>
             )}
@@ -782,14 +783,13 @@ export const DependencyView: React.FC<DependencyViewProps> = ({ request, onShowD
                 height={GRAPH_HEIGHT}
                 style={{ display: "block" }}
                 role="group"
-                aria-label={`Dependency graph for ${rootId}, ${plural(nodes.length, "package")}`}
+                aria-label={_("Dependency graph for {name}, {packages}", { name: rootId, packages: plural(nodes.length, "package") })}
                 aria-describedby="dependency-graph-help"
               />
             </div>
             <Legend />
             <p id="dependency-graph-help" style={{ fontSize: "0.875rem", color: "var(--pf-t--global--text--color--subtle)", marginTop: "0.5rem" }}>
-              Drag nodes to reposition. Scroll to zoom. Click a node for details, including packages that are not installed. Double-click to re-center on that package.
-              To explore with the keyboard, switch to List.
+              {_("Drag nodes to reposition. Scroll to zoom. Click a node for details, including packages that are not installed. Double-click to re-center on that package. To explore with the keyboard, switch to List.")}
             </p>
             </div>
           </>

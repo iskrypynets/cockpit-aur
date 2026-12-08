@@ -1,4 +1,13 @@
-const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+import { getLocale } from "./i18n";
+
+const rtfCache: Record<string, Intl.RelativeTimeFormat> = {};
+function getRtf(): Intl.RelativeTimeFormat {
+  const locale = getLocale();
+  if (!rtfCache[locale]) {
+    rtfCache[locale] = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  }
+  return rtfCache[locale];
+}
 
 const THRESHOLDS: [number, Intl.RelativeTimeFormatUnit][] = [
   [60, "second"],
@@ -44,6 +53,7 @@ export function parseTimestamp(input: string | number | null | undefined): Date 
 }
 
 export function formatRelativeTime(date: Date): string {
+  const rtf = getRtf();
   const diffSeconds = Math.round((date.getTime() - Date.now()) / 1000);
   const absDiff = Math.abs(diffSeconds);
 
@@ -58,11 +68,11 @@ export function formatRelativeTime(date: Date): string {
 }
 
 export function formatFullTimestamp(date: Date): string {
-  return date.toLocaleString("en-US");
+  return date.toLocaleString(getLocale() === "uk" ? "uk-UA" : "en-US");
 }
 
 export function formatFullDate(date: Date): string {
-  return date.toLocaleDateString("en-US");
+  return date.toLocaleDateString(getLocale() === "uk" ? "uk-UA" : "en-US");
 }
 
 const subscribers = new Set<() => void>();

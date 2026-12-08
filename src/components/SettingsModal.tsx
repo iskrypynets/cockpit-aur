@@ -16,6 +16,7 @@ import {
   StackItem,
 } from "@patternfly/react-core";
 import { clearAurCache, getSettings, setSettings, type SettingsResponse } from "../api";
+import { useTranslation, type LocalePreference } from "../i18n";
 
 export interface SettingsModalProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ const RPC_TIMEOUT_OPTIONS = [
 ];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSettingsSaved }) => {
+  const { preference, setLocalePreference, _ } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
@@ -58,6 +60,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const [cacheTtl, setCacheTtl] = useState(1800);
   const [upgradeTimeout, setUpgradeTimeout] = useState(3600);
   const [rpcTimeout, setRpcTimeout] = useState(30);
+  const [langPref, setLangPref] = useState<LocalePreference>(preference);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -67,6 +70,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       setLoading(true);
       setError(null);
       setCacheClearMsg(null);
+      setLangPref(preference);
     });
 
     getSettings()
@@ -91,7 +95,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, preference]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -103,6 +107,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
         aur_upgrade_timeout_secs: upgradeTimeout,
         aur_rpc_timeout_secs: rpcTimeout,
       });
+      setLocalePreference(langPref);
       onSettingsSaved?.();
       onClose();
     } catch (err) {
@@ -117,7 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     setCacheClearMsg(null);
     try {
       const res = await clearAurCache();
-      setCacheClearMsg(res.message || "AUR cache cleared successfully");
+      setCacheClearMsg(res.message || _("AUR cache cleared successfully"));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -130,9 +135,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       variant={ModalVariant.medium}
       isOpen={isOpen}
       onClose={onClose}
-      aria-label="AUR and System Settings"
+      aria-label={_("AUR and System Settings")}
     >
-      <ModalHeader title="AUR & Timeout Settings" />
+      <ModalHeader title={_("AUR & Timeout Settings")} />
       <ModalBody>
         <Stack hasGutter>
           {error && (
@@ -150,7 +155,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           <StackItem>
             <Form>
               <FormGroup
-                label="AUR Server Cache TTL (Time to Live)"
+                label={_("Interface Language")}
+                fieldId="settings-language"
+              >
+                <FormSelect
+                  id="settings-language"
+                  value={langPref}
+                  onChange={(_event, val) => setLangPref(val as LocalePreference)}
+                  isDisabled={saving}
+                  style={{ maxWidth: "250px" }}
+                >
+                  <FormSelectOption value="auto" label={_("Auto (Cockpit shell)")} />
+                  <FormSelectOption value="en" label={_("English")} />
+                  <FormSelectOption value="uk" label={_("Українська")} />
+                </FormSelect>
+                <div style={{ fontSize: "0.85rem", color: "#94a3b8", marginTop: "4px" }}>
+                  {_("Follows the Cockpit shell language by default, falling back to English.")}
+                </div>
+              </FormGroup>
+
+              <FormGroup
+                label={_("AUR Server Cache TTL (Time to Live)")}
                 fieldId="settings-cache-ttl"
               >
                 <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
@@ -162,7 +187,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                     style={{ maxWidth: "250px" }}
                   >
                     {CACHE_TTL_OPTIONS.map((opt) => (
-                      <FormSelectOption key={opt.value} value={opt.value} label={opt.label} />
+                      <FormSelectOption key={opt.value} value={opt.value} label={_(opt.label)} />
                     ))}
                   </FormSelect>
                   <Button
@@ -171,16 +196,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                     isLoading={clearingCache}
                     isDisabled={loading || saving || clearingCache}
                   >
-                    Clear AUR Cache
+                    {_("Clear AUR Cache")}
                   </Button>
                 </div>
                 <div style={{ fontSize: "0.85rem", color: "#94a3b8", marginTop: "4px" }}>
-                  Keeps cached metadata for AUR packages to reduce RPC queries to aur.archlinux.org and avoid anti-bot/rate limits.
+                  {_("Keeps cached metadata for AUR packages to reduce RPC queries to aur.archlinux.org and avoid anti-bot/rate limits.")}
                 </div>
               </FormGroup>
 
               <FormGroup
-                label="AUR Build & Upgrade Timeout"
+                label={_("AUR Build & Upgrade Timeout")}
                 fieldId="settings-upgrade-timeout"
               >
                 <FormSelect
@@ -191,16 +216,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                   style={{ maxWidth: "250px" }}
                 >
                   {UPGRADE_TIMEOUT_OPTIONS.map((opt) => (
-                    <FormSelectOption key={opt.value} value={opt.value} label={opt.label} />
+                    <FormSelectOption key={opt.value} value={opt.value} label={_(opt.label)} />
                   ))}
                 </FormSelect>
                 <div style={{ fontSize: "0.85rem", color: "#94a3b8", marginTop: "4px" }}>
-                  Maximum duration allowed for building and installing AUR packages (useful for large packages like browsers or IDEs).
+                  {_("Maximum duration allowed for building and installing AUR packages (useful for large packages like browsers or IDEs).")}
                 </div>
               </FormGroup>
 
               <FormGroup
-                label="AUR RPC Network Request Timeout"
+                label={_("AUR RPC Network Request Timeout")}
                 fieldId="settings-rpc-timeout"
               >
                 <FormSelect
@@ -211,18 +236,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                   style={{ maxWidth: "250px" }}
                 >
                   {RPC_TIMEOUT_OPTIONS.map((opt) => (
-                    <FormSelectOption key={opt.value} value={opt.value} label={opt.label} />
+                    <FormSelectOption key={opt.value} value={opt.value} label={_(opt.label)} />
                   ))}
                 </FormSelect>
                 <div style={{ fontSize: "0.85rem", color: "#94a3b8", marginTop: "4px" }}>
-                  Timeout for connecting and querying the AUR RPC server.
+                  {_("Timeout for connecting and querying the AUR RPC server.")}
                 </div>
               </FormGroup>
 
               <FormGroup fieldId="settings-security-advisories">
                 <Checkbox
                   id="settings-security-advisories"
-                  label="Check security advisories from Arch Security Tracker"
+                  label={_("Check security advisories from Arch Security Tracker")}
                   isChecked={securityAdvisories}
                   onChange={(_event, checked) => setSecurityAdvisories(checked)}
                   isDisabled={loading || saving}
@@ -240,10 +265,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           isLoading={saving}
           isDisabled={loading || saving}
         >
-          Save Settings
+          {_("Save Settings")}
         </Button>
         <Button key="cancel" variant="link" onClick={onClose} isDisabled={saving}>
-          Cancel
+          {_("Cancel")}
         </Button>
       </ModalFooter>
     </Modal>

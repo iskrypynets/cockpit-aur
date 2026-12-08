@@ -16,6 +16,7 @@ import { useAdminPermission } from "../hooks/useAdminPermission";
 import { useNavigation } from "../contexts/NavigationContext";
 import { SIGNOFF_TILE_FILTER } from "./SignoffsView";
 import { plural } from "../utils";
+import { _ } from "../i18n";
 
 const drillName = (subject: string, action: string) => `${subject}, ${action}`;
 
@@ -58,7 +59,7 @@ export const SystemOverviewCard: React.FC<{
       isOpen={menuOpen}
       onOpenChange={setMenuOpen}
       popperProps={{ position: "right" }}
-      toggle={kebabToggle("Overview settings", menuOpen, () => setMenuOpen(!menuOpen))}
+      toggle={kebabToggle(_("Overview settings"), menuOpen, () => setMenuOpen(!menuOpen))}
     >
       <DropdownList>
         <DropdownItem
@@ -67,28 +68,28 @@ export const SystemOverviewCard: React.FC<{
           isDisabled={!mayToggle}
           isAriaDisabled={!mayToggle}
           description={
-            securityEnabled === null ? "Saved advisory setting is unavailable" : isAdmin === false
-              ? "Not permitted to change system settings"
-              : "Queries the Arch Security Tracker for installed packages"
+            securityEnabled === null ? _("Saved advisory setting is unavailable") : isAdmin === false
+              ? _("Not permitted to change system settings")
+              : _("Queries the Arch Security Tracker for installed packages")
           }
           onClick={() => { if (mayToggle) onSetSecurityEnabled(!securityEnabled); }}
         >
-          Check security advisories
+          {_("Check security advisories")}
         </DropdownItem>
         <DropdownItem
           onClick={() => {
             setMenuOpen(false);
             setSettingsModalOpen(true);
           }}
-          description="Configure AUR cache TTL, operation timeouts, and network settings"
+          description={_("Configure AUR cache TTL, operation timeouts, and network settings")}
         >
-          AUR & Timeout Settings...
+          {_("AUR & Timeout Settings...")}
         </DropdownItem>
       </DropdownList>
     </Dropdown>
   );
   return (
-  <Card component="section" aria-label="System overview" className="pf-v6-u-mb-md">
+  <Card component="section" aria-label={_("System overview")} className="pf-v6-u-mb-md">
     <CardBody>
       {securityToggleError && (
         <Alert
@@ -96,10 +97,12 @@ export const SystemOverviewCard: React.FC<{
           isInline
           isPlain
           className="pf-v6-u-mb-md"
-          title={`Could not turn security advisory checks ${securityEnabled ? "off" : "on"}. They are still ${securityEnabled ? "on" : "off"}.`}
+          title={securityEnabled
+            ? _("Could not turn security advisory checks off. They are still on.")
+            : _("Could not turn security advisory checks on. They are still off.")}
           actionLinks={
             <AlertActionLink isDisabled={!mayToggle} onClick={() => onSetSecurityEnabled(!securityEnabled)}>
-              Try again
+              {_("Try again")}
             </AlertActionLink>
           }
         >
@@ -118,13 +121,13 @@ export const SystemOverviewCard: React.FC<{
         }}
       >
         <StatBox
-          label="Updates"
+          label={_("Updates")}
           value={(updates.length).toLocaleString()}
           color={updates.length > 0 ? "danger" : "success"}
         />
         {securityEnabled && (
           <StatBox
-            label={securityFilterActive ? "Show all" : "Security"}
+            label={securityFilterActive ? _("Show all") : _("Security")}
             value={
               securityFilterActive
                 ? (updates.length).toLocaleString()
@@ -136,51 +139,51 @@ export const SystemOverviewCard: React.FC<{
             isLoading={securityLoading}
             onClick={securityFilterable ? onToggleSecurityFilter : undefined}
             isActive={securityFilterable ? securityFilterActive : undefined}
-            ariaLabel={securityFilterActive ? "Show all updates" : "Filter to security updates"}
+            ariaLabel={securityFilterActive ? _("Show all updates") : _("Filter to security updates")}
           />
         )}
         <StatBox
-          label="Orphans"
+          label={_("Orphans")}
           value={orphanCount !== null ? (orphanCount).toLocaleString() : "-"}
           color={orphanCount && orphanCount > 0 ? "warning" : "default"}
           isLoading={summaryLoading}
           onClick={onViewOrphans}
-          ariaLabel={drillName(orphanCount !== null && !summaryLoading ? plural(orphanCount, "orphan") : "Orphans", "view orphaned packages")}
-          description="Packages installed as dependencies that are no longer required by any other package. Usually safe to remove."
+          ariaLabel={drillName(orphanCount !== null && !summaryLoading ? plural(orphanCount, "orphan") : _("Orphans"), _("view orphaned packages"))}
+          description={_("Packages installed as dependencies that are no longer required by any other package. Usually safe to remove.")}
         />
         <StatBox
-          label="Cache"
+          label={_("Cache")}
           value={cacheSize !== null ? formatSize(cacheSize) : "-"}
           isLoading={summaryLoading}
           onClick={onViewCache}
-          ariaLabel={drillName(cacheSize !== null && !summaryLoading ? `${formatSize(cacheSize)} in package cache` : "Package cache", "view package cache")}
+          ariaLabel={drillName(cacheSize !== null && !summaryLoading ? _("{size} in package cache", { size: formatSize(cacheSize) }) : _("Package cache"), _("view package cache"))}
         />
         <StatBox
-          label="Keyring"
+          label={_("Keyring")}
           value={keyringStatus ? plural(keyringStatus.total, "key") : "-"}
           color={keyringStatus?.warnings.length ? "warning" : "default"}
           isLoading={summaryLoading}
           onClick={onViewKeyring}
-          ariaLabel={drillName(keyringStatus && !summaryLoading ? `${plural(keyringStatus.total, "key")} in keyring` : "Keyring", "view keyring")}
+          ariaLabel={drillName(keyringStatus && !summaryLoading ? _("{keys} in keyring", { keys: plural(keyringStatus.total, "key") }) : _("Keyring"), _("view keyring"))}
         />
         {pendingSignoffs != null && onViewSignoffs && (
           <StatBox
-            label="To sign off"
+            label={_("To sign off")}
             value={(pendingSignoffs).toLocaleString()}
             color={pendingSignoffs > 0 ? "info" : "default"}
             onClick={() => onViewSignoffs(SIGNOFF_TILE_FILTER)}
-            ariaLabel={drillName(`${plural(pendingSignoffs, "package")} to sign off`, "view package signoffs")}
-            description="Installed packages from [testing] repositories that are still pending and that you have not signed off. Package maintainers sign off tested packages before they move to stable."
+            ariaLabel={drillName(_("{packages} to sign off", { packages: plural(pendingSignoffs, "package") }), _("view package signoffs"))}
+            description={_("Installed packages from [testing] repositories that are still pending and that you have not signed off. Package maintainers sign off tested packages before they move to stable.")}
           />
         )}
         <StatBox
-          label="AUR Helper"
-          value={aurHelper ? (aurHelper.available ? aurHelper.helper : "none") : "…"}
+          label={_("AUR Helper")}
+          value={aurHelper ? (aurHelper.available ? aurHelper.helper : _("none")) : "…"}
           color={aurHelper?.available ? "success" : "default"}
           description={
             aurHelper?.available
-              ? `${aurHelper.helper} detected at ${aurHelper.path} (${aurHelper.version || "active"})`
-              : "Neither yay nor paru was detected in PATH. Install yay or paru to enable AUR package management."
+              ? _("{helper} detected at {path} ({version})", { helper: aurHelper.helper, path: aurHelper.path ?? "", version: aurHelper.version || _("active") })
+              : _("Neither yay nor paru was detected in PATH. Install yay or paru to enable AUR package management.")
           }
         />
       </div>

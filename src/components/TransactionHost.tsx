@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert, AlertActionCloseButton, AlertActionLink } from "@patternfly/react-core";
 import { dismissTransactionOutcome, type ErrorCode, type StreamingHandle, type UpgradeCallbacks } from "../api";
 import { useAnnounce } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 import { appendCapped } from "../utils";
 import { LOG_FLUSH_MS } from "../constants";
 import { initialProgress, reduceProgress, type ProgressPlan, type ProgressState } from "../progress";
@@ -9,8 +10,6 @@ import { TRANSACTION_BANNER_ACTION_ID } from "./TransactionBanner";
 
 export type RunStatus = "running" | "cancelling" | "success" | "stopped" | "failed";
 export type RunOutcome = Extract<RunStatus, "success" | "stopped" | "failed">;
-
-const OUTCOME_SUFFIX: Record<RunOutcome, string> = { success: "finished", stopped: "stopped", failed: "failed" };
 
 export interface RunSnapshot {
   status: RunStatus;
@@ -83,7 +82,11 @@ export class RunSession {
 
   /** Outcome title used by host alerts and announcements. */
   outcomeTitle(status: RunOutcome): string {
-    return `${this.title} ${OUTCOME_SUFFIX[status]}`;
+    return status === "success"
+      ? _("{title} finished", { title: this.title })
+      : status === "stopped"
+        ? _("{title} stopped", { title: this.title })
+        : _("{title} failed", { title: this.title });
   }
 
   setReopen(reopen: (() => void) | undefined): void {
@@ -174,7 +177,7 @@ export const TransactionHostProvider: React.FC<{ children: React.ReactNode }> = 
     setRun(next);
     setOpen(false);
     next.session.setReopen(next.navigate ?? (() => setOpen(true)));
-    announce(`${next.session.title} continues in the background`);
+    announce(_("{title} continues in the background", { title: next.session.title }));
     if (next.owner) return;
     // Runs after the dialog's focus trap has returned focus to its trigger, which may be gone.
     setTimeout(() => document.getElementById(TRANSACTION_BANNER_ACTION_ID)?.focus(), 0);
@@ -240,7 +243,7 @@ export const TransactionHost: React.FC = () => {
       title={run.session.outcomeTitle(status)}
       className="pf-v6-u-mb-md"
       actionClose={<AlertActionCloseButton onClose={host.dismiss} />}
-      actionLinks={<AlertActionLink onClick={() => host.setOpen(true)}>{outcome.action}</AlertActionLink>}
+      actionLinks={<AlertActionLink onClick={() => host.setOpen(true)}>{_(outcome.action)}</AlertActionLink>}
     />
   );
 };

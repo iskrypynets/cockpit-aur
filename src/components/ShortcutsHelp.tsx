@@ -9,6 +9,7 @@ import {
   Title,
 } from "@patternfly/react-core";
 import { KeyboardIcon } from "@patternfly/react-icons";
+import { _ } from "../i18n";
 
 const SHORTCUTS: { key: string; effect: string }[] = [
   { key: "/", effect: "Go to a package or tab" },
@@ -35,30 +36,30 @@ export const ShortcutsHelp: React.FC<ShortcutsHelpProps> = ({ isOpen, onOpenChan
     isVisible={isOpen}
     shouldOpen={() => onOpenChange(true)}
     shouldClose={() => onOpenChange(false)}
-    headerContent="Keyboard shortcuts"
+    headerContent={_("Keyboard shortcuts")}
     position="bottom-end"
     bodyContent={
       <>
-        <DescriptionList isHorizontal isCompact aria-label="Keys">
+        <DescriptionList isHorizontal isCompact aria-label={_("Keys")}>
           {SHORTCUTS.map(({ key, effect }) => (
             <DescriptionListGroup key={key}>
               <DescriptionListTerm><kbd>{key}</kbd></DescriptionListTerm>
-              <DescriptionListDescription>{effect}</DescriptionListDescription>
+              <DescriptionListDescription>{_(effect)}</DescriptionListDescription>
             </DescriptionListGroup>
           ))}
         </DescriptionList>
-        <Title headingLevel="h3" size="md" className="pf-v6-u-mt-md pf-v6-u-mb-sm">Commands in Go to</Title>
-        <DescriptionList isHorizontal isCompact aria-label="Commands in Go to">
+        <Title headingLevel="h3" size="md" className="pf-v6-u-mt-md pf-v6-u-mb-sm">{_("Commands in Go to")}</Title>
+        <DescriptionList isHorizontal isCompact aria-label={_("Commands in Go to")}>
           {JUMP_VERBS.map(({ verb, effect }) => (
             <DescriptionListGroup key={verb}>
               <DescriptionListTerm><code>{verb}</code></DescriptionListTerm>
-              <DescriptionListDescription>{effect}</DescriptionListDescription>
+              <DescriptionListDescription>{_(effect)}</DescriptionListDescription>
             </DescriptionListGroup>
           ))}
         </DescriptionList>
       </>
     }
   >
-    <Button variant="plain" aria-label="Keyboard shortcuts" icon={<KeyboardIcon />} />
+    <Button variant="plain" aria-label={_("Keyboard shortcuts")} icon={<KeyboardIcon />} />
   </Popover>
 );

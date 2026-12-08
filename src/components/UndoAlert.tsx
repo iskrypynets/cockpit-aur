@@ -7,6 +7,7 @@ import {
   Tooltip,
 } from "@patternfly/react-core";
 import type { MutationGate } from "../hooks/useMutationGate";
+import { _ } from "../i18n";
 import { useGateTooltip } from "./GatedButton";
 import type { AlertHeadingLevel } from "./ErrorAlert";
 
@@ -45,9 +46,9 @@ export const UndoLink: React.FC<{ label: string; reason: string | undefined; onC
 
 /** Mount unconditionally so the live region exists before its result appears. */
 export const UndoAlert: React.FC<UndoAlertProps> = ({
-  title, onUndo, undoLabel = "Undo", gate, disabledReason, onClose, variant = "success", headingLevel = "h4", children,
+  title, onUndo, undoLabel = _("Undo"), gate, disabledReason, onClose, variant = "success", headingLevel = "h4", children,
 }) => {
-  const reason = gate?.blocked ? gate.reason ?? "Unavailable" : disabledReason || undefined;
+  const reason = gate?.blocked ? gate.reason ?? _("Unavailable") : disabledReason || undefined;
   return (
     <AlertGroup isLiveRegion>
       {title && (

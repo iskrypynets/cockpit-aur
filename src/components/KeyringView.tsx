@@ -62,6 +62,7 @@ import { UndoAlert } from "./UndoAlert";
 import { LoadErrorState, toLoadFailure } from "./LoadErrorState";
 import { CancellationNotice } from "./CancellationNotice";
 import { useStreamingLog } from "../hooks/useStreamingLog";
+import { _ } from "../i18n";
 
 interface KeyNotice {
   key: KeyringKey;
@@ -70,15 +71,15 @@ interface KeyNotice {
 }
 
 function keyNoticeTitle({ key, signed, existed }: KeyNotice): string {
-  if (signed) return `Locally signed key for ${keyName(key)}`;
+  if (signed) return _("Locally signed key for {name}", { name: keyName(key) });
   return existed
-    ? `Key for ${keyName(key)} was already in the keyring and is still not trusted`
-    : `Key for ${keyName(key)} was added to the keyring but not trusted`;
+    ? _("Key for {name} was already in the keyring and is still not trusted", { name: keyName(key) })
+    : _("Key for {name} was added to the keyring but not trusted", { name: keyName(key) });
 }
 
 function keyNoticeLabel({ signed, existed }: KeyNotice): string {
-  if (signed) return "Signed";
-  return existed ? "Fetched" : "New";
+  if (signed) return _("Signed");
+  return existed ? _("Fetched") : _("New");
 }
 
 // Spacing between blocks is CSS-only so a copied selection stays the raw fingerprint.
@@ -126,7 +127,7 @@ export const WarningsAlert: React.FC<{ title: string; warnings: string[] }> = ({
 };
 
 export const KeyringWarnings: React.FC<{ warnings: string[] }> = ({ warnings }) => (
-  <WarningsAlert title={warnings.length === 1 ? "Keyring warning" : "Keyring warnings"} warnings={warnings} />
+  <WarningsAlert title={warnings.length === 1 ? _("Keyring warning") : _("Keyring warnings")} warnings={warnings} />
 );
 
 type RemedyStep = "keyring" | "keys";
@@ -243,15 +244,15 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
   useRefreshOnActivate(refreshKeyringStatus);
 
   const canAdminister = useAdminPermission();
-  const refreshGate = useMutationGate("refresh the keys", { permission: canAdminister, owner: "keyring" });
-  const initGate = useMutationGate("initialize the keyring", { permission: canAdminister, owner: "keyring" });
-  const keyringUpdateGate = useMutationGate("update archlinux-keyring", { permission: canAdminister });
+  const refreshGate = useMutationGate(_("refresh the keys"), { permission: canAdminister, owner: "keyring" });
+  const initGate = useMutationGate(_("initialize the keyring"), { permission: canAdminister, owner: "keyring" });
+  const keyringUpdateGate = useMutationGate(_("update archlinux-keyring"), { permission: canAdminister });
   const retryGate = useMutationGate(
-    signatureFailure?.origin === "install" ? "install packages" : "upgrade packages",
+    signatureFailure?.origin === "install" ? _("install packages") : _("upgrade packages"),
     { permission: canAdminister },
   );
   const [installTarget, setInstallTarget] = useState<string | null>(null);
-  const addKeyGate = useMutationGate("add keys", { permission: canAdminister });
+  const addKeyGate = useMutationGate(_("add keys"), { permission: canAdminister });
   const [addKeyOpen, setAddKeyOpen] = useState(false);
   const [keyNotice, setKeyNotice] = useState<KeyNotice | null>(null);
   const knownAtOpenRef = useRef<Set<string>>(new Set());
@@ -293,7 +294,11 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
       return { failure: signatureFailure, steps: steps.includes(step) ? steps : [...steps, step] };
     });
     focusRetryRef.current = true;
-    announce(`${REMEDY_DONE[step]}. Retry the ${failureNoun}.`);
+    announce(
+      failureNoun === "install"
+        ? _("{done}. Retry the install.", { done: _(REMEDY_DONE[step]) })
+        : _("{done}. Retry the upgrade.", { done: _(REMEDY_DONE[step]) }),
+    );
   };
 
   const runKeyringMutation = (
@@ -337,7 +342,7 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
       onComplete: () => {
         if (run !== runRef.current) return;
         if (stoppingRef.current) {
-          announce(running === "refreshing" ? "The key refresh finished before it could be stopped" : "Initialization finished before it could be stopped");
+          announce(running === "refreshing" ? _("The key refresh finished before it could be stopped") : _("Initialization finished before it could be stopped"));
         }
         finish();
         if (running === "refreshing") markRemedied("keys");
@@ -414,32 +419,32 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
 
   const retryCount = signatureFailure?.count;
   const retryLabel = signatureFailure?.origin === "install"
-    ? "Retry install"
-    : retryCount ? `Retry upgrade (${plural(retryCount, "package")})` : "Retry upgrade";
+    ? _("Retry install")
+    : retryCount ? _("Retry upgrade ({packages})", { packages: plural(retryCount, "package") }) : _("Retry upgrade");
   const canRetry = !!signatureFailure && (!!signatureFailure.retry || !!signatureFailure.target);
   const failureAlert = (showRefresh: boolean) => {
     if (!signatureFailure) return null;
     const isRemedied = remedySteps.length > 0;
     const what = signatureFailure.origin === "install" && signatureFailure.target
-      ? `The install of ${signatureFailure.target} stopped because a package signature could not be verified.`
-      : "A package signature could not be verified.";
+      ? _("The install of {target} stopped because a package signature could not be verified.", { target: signatureFailure.target })
+      : _("A package signature could not be verified.");
     return (
       <Alert
         variant={isRemedied ? "warning" : "danger"}
         isInline
         className="pf-v6-u-mb-md"
-        title={`${failureNoun === "install" ? "Install" : "Upgrade"} blocked by an untrusted signature`}
+        title={failureNoun === "install" ? _("Install blocked by an untrusted signature") : _("Upgrade blocked by an untrusted signature")}
         actionClose={<AlertActionCloseButton onClose={() => onDismissFailure?.()} />}
         actionLinks={
           <>
             {!remedySteps.includes("keyring") && (
               <GatedButton gate={keyringUpdateGate} variant="link" isInline onClick={() => setInstallTarget("archlinux-keyring")}>
-                Update archlinux-keyring
+                {_("Update archlinux-keyring")}
               </GatedButton>
             )}
             {showRefresh && !remedySteps.includes("keys") && (
               <GatedButton gate={refreshGate} variant="link" isInline onClick={handleRefreshKeys}>
-                Refresh keys
+                {_("Refresh keys")}
               </GatedButton>
             )}
             {canRetry && !isRemedied && (
@@ -452,14 +457,16 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
       >
         {isRemedied ? (
           <>
-            <Content component={ContentVariants.ul} isPlainList aria-label="Completed steps">
+            <Content component={ContentVariants.ul} isPlainList aria-label={_("Completed steps")}>
               {remedySteps.map((step) => (
                 <Content component={ContentVariants.li} key={step}>
-                  <CheckCircleIcon color="var(--pf-t--global--icon--color--status--success--default)" /> {REMEDY_DONE[step]}
+                  <CheckCircleIcon color="var(--pf-t--global--icon--color--status--success--default)" /> {_(REMEDY_DONE[step])}
                 </Content>
               ))}
             </Content>
-            <Content component={ContentVariants.p}>Keyring updated. Retry the {failureNoun}.</Content>
+            <Content component={ContentVariants.p}>
+              {failureNoun === "install" ? _("Keyring updated. Retry the install.") : _("Keyring updated. Retry the upgrade.")}
+            </Content>
             {canRetry && (
               <GatedButton ref={retryButtonRef} gate={retryGate} variant="primary" onClick={handleRetryFailed}>
                 {retryLabel}
@@ -468,7 +475,7 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
           </>
         ) : (
           <>
-            {what} An outdated archlinux-keyring package is the usual cause. Update it or refresh the keys, then retry.
+            {_("{what} An outdated archlinux-keyring package is the usual cause. Update it or refresh the keys, then retry.", { what })}
           </>
         )}
       </Alert>
@@ -590,23 +597,23 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
   const getTrustDescription = (trust: string): string => {
     switch (trust.toLowerCase()) {
       case "ultimate":
-        return "Ultimate trust: This key belongs to you or is fully trusted.";
+        return _("Ultimate trust: This key belongs to you or is fully trusted.");
       case "full":
-        return "Full trust: Signatures from this key are fully trusted.";
+        return _("Full trust: Signatures from this key are fully trusted.");
       case "marginal":
-        return "Marginal trust: Signatures from this key are partially trusted.";
+        return _("Marginal trust: Signatures from this key are partially trusted.");
       case "unknown":
-        return "Unknown trust: Trust level has not been assigned to this key.";
+        return _("Unknown trust: Trust level has not been assigned to this key.");
       case "undefined":
-        return "Undefined trust: Trust has not been defined for this key.";
+        return _("Undefined trust: Trust has not been defined for this key.");
       case "never":
-        return "Never trust: Signatures from this key should never be trusted.";
+        return _("Never trust: Signatures from this key should never be trusted.");
       case "expired":
-        return "Expired: This key has passed its expiration date.";
+        return _("Expired: This key has passed its expiration date.");
       case "revoked":
-        return "Revoked: This key has been revoked and should not be trusted.";
+        return _("Revoked: This key has been revoked and should not be trusted.");
       default:
-        return "Trust level not recognized.";
+        return _("Trust level not recognized.");
     }
   };
 
@@ -614,8 +621,8 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
   const filterKey = `${searchFilter}|${trustFilter}`;
   useResultAnnouncement(
     filteredKeys.length === 0
-      ? "No keys match your filter"
-      : `${plural(filteredKeys.length, "key")} shown`,
+      ? _("No keys match your filter")
+      : _("{keys} shown", { keys: plural(filteredKeys.length, "key") }),
     debouncedFilter === filterKey ? filterKey : null,
   );
 
@@ -641,8 +648,8 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
     return (
       <Card>
         <CardBody>
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading keyring status">
-            <EmptyStateBody>Querying pacman keyring…</EmptyStateBody>
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading keyring status")}>
+            <EmptyStateBody>{_("Querying pacman keyring…")}</EmptyStateBody>
           </EmptyState>
         </CardBody>
       </Card>
@@ -658,20 +665,20 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
         <CardBody>
           {isNetworkError(null, errorCode) ? (
             <NetworkErrorState
-              resource={isRefresh ? "keys from the keyserver" : "the Arch Linux keys"}
+              resource={isRefresh ? _("keys from the keyserver") : _("the Arch Linux keys")}
             />
           ) : (
-            <Alert variant="danger" title={isRefresh ? "Key refresh failed" : "Keyring initialization failed"}>
+            <Alert variant="danger" title={isRefresh ? _("Key refresh failed") : _("Keyring initialization failed")}>
               {sanitizeErrorMessage(error)}
               <ErrorDetails details={errorDetails} />
             </Alert>
           )}
           <div className="pf-v6-u-mt-md">
             <GatedButton gate={gate} variant="primary" onClick={retry}>
-              Try again
+              {_("Try again")}
             </GatedButton>{" "}
             <Button variant="link" onClick={loadKeyringStatus}>
-              Back to keyring
+              {_("Back to keyring")}
             </Button>
           </div>
           {log && <LogViewer log={log} className="pf-v6-u-mt-md" />}
@@ -686,13 +693,13 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
         <CardBody>
           {isNetworkError(null, errorCode) ? (
             <NetworkErrorState
-              resource="the keyring"
+              resource={_("the keyring")}
               onRetry={loadKeyringStatus}
-              retryLabel="Try again"
+              retryLabel={_("Try again")}
             />
           ) : (
             <LoadErrorState
-              what="keyring status"
+              what={_("keyring status")}
               error={error}
               code={errorCode}
               details={errorDetails}
@@ -708,11 +715,11 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
     return (
       <Card>
         <CardBody>
-          <EmptyState headingLevel="h2" icon={InfoCircleIcon} titleText={RUN_COPY[stoppedRun].stoppedTitle}>
+          <EmptyState headingLevel="h2" icon={InfoCircleIcon} titleText={_(RUN_COPY[stoppedRun].stoppedTitle)}>
             <EmptyStateBody>{stoppedMessage}<ErrorDetails details={errorDetails} /></EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
-                <Button variant="primary" onClick={loadKeyringStatus}>Back to keyring</Button>
+                <Button variant="primary" onClick={loadKeyringStatus}>{_("Back to keyring")}</Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
@@ -723,10 +730,10 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
   }
 
   if (state === "refreshing" || state === "initializing") {
-    const title = state === "initializing" ? "Initializing keyring" : "Refreshing keys";
+    const title = state === "initializing" ? _("Initializing keyring") : _("Refreshing keys");
     const subtitle = state === "initializing"
-      ? "Creating master key and populating with Arch Linux keys…"
-      : "Refreshing keys from keyserver…";
+      ? _("Creating master key and populating with Arch Linux keys…")
+      : _("Refreshing keys from keyserver…");
     const copy = RUN_COPY[state];
 
     return (
@@ -745,21 +752,21 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
                   isAriaDisabled={stopping}
                   isLoading={stopping}
                 >
-                  {stopping ? "Stopping…" : "Stop"}
+                  {stopping ? _("Stopping…") : _("Stop")}
                 </Button>
               </FlexItem>
             )}
           </Flex>
 
           {stopAsked && (
-            <Alert variant="warning" isInline id={stopQuestionId} title={copy.question} className="pf-v6-u-mt-md">
-              <Content component={ContentVariants.p}>{copy.consequence}</Content>
+            <Alert variant="warning" isInline id={stopQuestionId} title={_(copy.question)} className="pf-v6-u-mt-md">
+              <Content component={ContentVariants.p}>{_(copy.consequence)}</Content>
               <Flex spaceItems={{ default: "spaceItemsSm" }}>
                 <Button variant="danger" onClick={() => answerStop(true)} aria-describedby={stopQuestionId}>
-                  {copy.confirm}
+                  {_(copy.confirm)}
                 </Button>
                 <Button variant="link" ref={keepRunningRef} onClick={() => answerStop(false)} aria-describedby={stopQuestionId}>
-                  Keep running
+                  {_("Keep running")}
                 </Button>
               </Flex>
             </Alert>
@@ -775,9 +782,9 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
             <Progress
               className="pf-v6-u-mt-md pf-v6-u-mb-md"
               value={Math.floor((keyProgress.current / keyProgress.total) * 100)}
-              title="Refreshing keys from keyserver"
+              title={_("Refreshing keys from keyserver")}
               measureLocation={ProgressMeasureLocation.outside}
-              valueText={`Key ${keyProgress.current.toLocaleString()} of ${keyProgress.total.toLocaleString()}`}
+              valueText={_("Key {current} of {total}", { current: keyProgress.current.toLocaleString(), total: keyProgress.total.toLocaleString() })}
             />
           ) : (
             <div className="pf-v6-u-mt-md pf-v6-u-mb-md">
@@ -787,7 +794,7 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
 
           <ExpandableLogViewer
             log={log}
-            placeholder="Starting…"
+            placeholder={_("Starting…")}
             isExpanded={isDetailsExpanded}
             onToggle={setIsDetailsExpanded}
           />
@@ -804,17 +811,17 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
         <KeyringWarnings warnings={keyringData.warnings} />
         <Card>
           <CardBody>
-            <EmptyState headingLevel="h2" icon={KeyIcon} titleText="Keyring state could not be determined">
+            <EmptyState headingLevel="h2" icon={KeyIcon} titleText={_("Keyring state could not be determined")}>
               <EmptyStateBody>
                 {canAdminister === false
-                  ? "Reading the keys and their trust needs administrative access. Turn on administrative access and this page checks again. Use the Limited access button in Cockpit's top bar."
-                  : "The keyring check did not produce a definite answer. The warning above says why."}
+                  ? _("Reading the keys and their trust needs administrative access. Turn on administrative access and this page checks again. Use the Limited access button in Cockpit's top bar.")
+                  : _("The keyring check did not produce a definite answer. The warning above says why.")}
               </EmptyStateBody>
               {canAdminister !== false && (
                 <EmptyStateFooter>
                   <EmptyStateActions>
                     <Button variant="primary" onClick={loadKeyringStatus}>
-                      Check again
+                      {_("Check again")}
                     </Button>
                   </EmptyStateActions>
                 </EmptyStateFooter>
@@ -834,14 +841,14 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
         <KeyringWarnings warnings={keyringData?.warnings ?? []} />
         <Card>
           <CardBody>
-            <EmptyState headingLevel="h2" icon={KeyIcon} titleText="Keyring not initialized">
+            <EmptyState headingLevel="h2" icon={KeyIcon} titleText={_("Keyring not initialized")}>
               <EmptyStateBody>
-                The pacman keyring has not been initialized. Initialize it to verify package signatures.
+                {_("The pacman keyring has not been initialized. Initialize it to verify package signatures.")}
               </EmptyStateBody>
               <EmptyStateFooter>
                 <EmptyStateActions>
                   <GatedButton gate={initGate} variant="primary" onClick={handleInitKeyring}>
-                    Initialize keyring
+                    {_("Initialize keyring")}
                   </GatedButton>
                 </EmptyStateActions>
               </EmptyStateFooter>
@@ -864,9 +871,9 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
         onClose={() => setKeyNotice(null)}
       >
         {keyNotice && (keyNotice.signed
-          ? `pacman now accepts packages signed by this key. Its trust is ${keyNotice.key.trust}.`
-          : "pacman rejects packages signed by this key until it is locally signed.")}
-        {noticeHidden && " The current filter hides it."}
+          ? _("pacman now accepts packages signed by this key. Its trust is {trust}.", { trust: _(keyNotice.key.trust) })
+          : _("pacman rejects packages signed by this key until it is locally signed."))}
+        {noticeHidden && _(" The current filter hides it.")}
       </UndoAlert>
 
       <Card>
@@ -876,11 +883,11 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
             <ToolbarItem>
               <SearchInput
                 ref={searchInputRef}
-                placeholder="Filter keys by name, email or fingerprint"
+                placeholder={_("Filter keys by name, email or fingerprint")}
                 value={searchFilter}
                 onChange={(_event: React.SyntheticEvent, value: string) => setSearchFilter(value)}
                 onClear={() => setSearchFilter("")}
-                aria-label="Filter keys"
+                aria-label={_("Filter keys")}
               />
             </ToolbarItem>
             {trustLevels.length > 1 && (
@@ -899,15 +906,15 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
                       onClick={() => setTrustSelectOpen(!trustSelectOpen)}
                       isExpanded={trustSelectOpen}
                     >
-                      {trustFilter === "all" ? "All trust levels" : trustFilter}
+                      {trustFilter === "all" ? _("All trust levels") : _(trustFilter)}
                     </MenuToggle>
                   )}
                 >
                   <SelectList>
-                    <SelectOption value="all">All trust levels</SelectOption>
+                    <SelectOption value="all">{_("All trust levels")}</SelectOption>
                     {trustLevels.map((level) => (
                       <SelectOption key={level} value={level}>
-                        {level}
+                        {_(level)}
                       </SelectOption>
                     ))}
                   </SelectList>
@@ -916,11 +923,11 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
             )}
             <ToolbarItem>
               <GatedButton gate={refreshGate} variant="secondary" icon={<SyncAltIcon />} onClick={handleRefreshKeys}>
-                Refresh
+                {_("Refresh")}
               </GatedButton>{" "}
               <HelpPopover
-                label="refreshing keys"
-                body="Fetches and updates keys from configured keyservers. This is a network operation and can take a minute."
+                label={_("refreshing keys")}
+                body={_("Fetches and updates keys from configured keyservers. This is a network operation and can take a minute.")}
               />
             </ToolbarItem>
             <ToolbarItem>
@@ -931,59 +938,59 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
                 icon={<PlusCircleIcon />}
                 onClick={openAddKey}
               >
-                Add key
+                {_("Add key")}
               </GatedButton>
             </ToolbarItem>
             <ToolbarItem align={{ default: "alignEnd" }}>
-              {plural(keyringData?.total ?? 0, "key")} in keyring
-              {filteredKeys.length !== (keyringData?.total ?? 0) && ` (${filteredKeys.length.toLocaleString()} shown)`}
+              {_("{keys} in keyring", { keys: plural(keyringData?.total ?? 0, "key") })}
+              {filteredKeys.length !== (keyringData?.total ?? 0) && _(" ({count} shown)", { count: filteredKeys.length.toLocaleString() })}
             </ToolbarItem>
           </ToolbarContent>
         </Toolbar>
 
-        <Table aria-label="Keyring keys" variant="compact">
+        <Table aria-label={_("Keyring keys")} variant="compact">
           <Thead noWrap>
             <Tr>
-              <Th sort={getSortParams(0)}>Fingerprint</Th>
-              <Th sort={getSortParams(1)}>User ID</Th>
+              <Th sort={getSortParams(0)}>{_("Fingerprint")}</Th>
+              <Th sort={getSortParams(1)}>{_("User ID")}</Th>
               <Th
                 sort={getSortParams(2)}
-                info={helpInfo("trust levels", (
+                info={helpInfo(_("trust levels"), (
                   <Content component={ContentVariants.dl}>
                     {trustLevels.map((level) => (
                       <React.Fragment key={level}>
-                        <Content component={ContentVariants.dt}>{level}</Content>
+                        <Content component={ContentVariants.dt}>{_(level)}</Content>
                         <Content component={ContentVariants.dd}>{getTrustDescription(level)}</Content>
                       </React.Fragment>
                     ))}
                   </Content>
-                ), "Trust levels")}
+                ), _("Trust levels"))}
               >
-                Trust
+                {_("Trust")}
               </Th>
-              <Th>Created</Th>
-              <Th>Expires</Th>
+              <Th>{_("Created")}</Th>
+              <Th>{_("Expires")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {paginatedKeys.map((key: KeyringKey) => (
               <Tr key={key.fingerprint}>
-                <Td dataLabel="Fingerprint">
+                <Td dataLabel={_("Fingerprint")}>
                   <code style={{ fontSize: "0.85em", overflowWrap: "anywhere" }}>
                     <Fingerprint value={key.fingerprint} />
                   </code>
                 </Td>
-                <Td dataLabel="User ID">
+                <Td dataLabel={_("User ID")}>
                   {key.uid || "-"}
                   {keyNotice && key.fingerprint.toUpperCase() === noticeFingerprint && (
                     <Label color="blue" isCompact className="pf-v6-u-ml-sm">{keyNoticeLabel(keyNotice)}</Label>
                   )}
                 </Td>
-                <Td dataLabel="Trust">
-                  <Label color={getTrustColor(key.trust)}>{key.trust}</Label>
+                <Td dataLabel={_("Trust")}>
+                  <Label color={getTrustColor(key.trust)}>{_(key.trust)}</Label>
                 </Td>
-                <Td dataLabel="Created"><TimeAgo timestamp={key.created} fallback="-" /></Td>
-                <Td dataLabel="Expires"><TimeAgo timestamp={key.expires} fallback="-" /></Td>
+                <Td dataLabel={_("Created")}><TimeAgo timestamp={key.created} fallback="-" /></Td>
+                <Td dataLabel={_("Expires")}><TimeAgo timestamp={key.expires} fallback="-" /></Td>
               </Tr>
             ))}
           </Tbody>
@@ -1006,17 +1013,17 @@ export const KeyringView: React.FC<KeyringViewProps> = ({ signatureFailure, onRe
         )}
 
         {sortedKeys.length === 0 && (
-          <EmptyState headingLevel="h3" titleText="No keys found">
+          <EmptyState headingLevel="h3" titleText={_("No keys found")}>
             <EmptyStateBody>
               {searchFilter || trustFilter !== "all"
-                ? "No keys match your filter."
-                : "The keyring contains no keys."}
+                ? _("No keys match your filter.")
+                : _("The keyring contains no keys.")}
             </EmptyStateBody>
             {(searchFilter || trustFilter !== "all") && (
               <EmptyStateFooter>
                 <EmptyStateActions>
                   <Button variant="primary" onClick={handleClearFilter}>
-                    Clear filter
+                    {_("Clear filter")}
                   </Button>
                 </EmptyStateActions>
               </EmptyStateFooter>

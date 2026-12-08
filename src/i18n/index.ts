@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { en, type TranslationKey, type TranslationMap } from "./locales/en";
 import { uk } from "./locales/uk";
+import { ukMessages } from "./locales/ukMessages";
 
 export type Locale = "en" | "uk";
+export type LocalePreference = "auto" | Locale;
 
 const LOCALES: Record<Locale, TranslationMap> = { en, uk };
 const STORAGE_KEY = "cockpit-yay-locale";
@@ -10,14 +12,62 @@ const STORAGE_KEY = "cockpit-yay-locale";
 type Listener = (locale: Locale) => void;
 const listeners = new Set<Listener>();
 
-export function detectLocale(): Locale {
+export function parseLocaleTag(tag?: string | null): Locale | null {
+  if (!tag) return null;
+  const normalized = tag.trim().toLowerCase().split(".")[0].replace(/_/g, "-");
+  if (normalized === "uk" || normalized.startsWith("uk-")) return "uk";
+  if (normalized === "en" || normalized.startsWith("en-")) return "en";
+  return null;
+}
+
+function readCockpitLangCookie(): string | null {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  for (const part of document.cookie.split(";")) {
+    const [rawKey, ...rawVal] = part.split("=");
+    if (rawKey?.trim() === "CockpitLang") {
+      try {
+        return decodeURIComponent(rawVal.join("=").trim());
+      } catch {
+        return rawVal.join("=").trim();
+      }
+    }
+  }
+  return null;
+}
+
+export function detectCockpitLocale(): Locale {
+  let lang: string | null | undefined;
+  try {
+    if (typeof cockpit !== "undefined" && cockpit?.language) {
+      lang = cockpit.language;
+    }
+  } catch {
+    // cockpit global may not be defined in unit tests
+  }
+  if (!lang && typeof window !== "undefined") {
+    const win = window as unknown as { cockpit?: { language?: string } };
+    lang = win.cockpit?.language;
+  }
+  if (!lang) {
+    lang = readCockpitLangCookie();
+  }
+  return parseLocaleTag(lang) === "uk" ? "uk" : "en";
+}
+
+export function getLocalePreference(): LocalePreference {
   try {
     const stored = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-    if (stored === "uk") return "uk";
+    if (stored === "uk" || stored === "en") return stored;
   } catch {
     // Ignore storage errors
   }
-  return "en";
+  return "auto";
+}
+
+export function detectLocale(): Locale {
+  const pref = getLocalePreference();
+  if (pref !== "auto") return pref;
+  return detectCockpitLocale();
 }
 
 let currentLocale: Locale = detectLocale();
@@ -26,16 +76,44 @@ export function getLocale(): Locale {
   return currentLocale;
 }
 
-export function setLocale(locale: Locale): void {
-  currentLocale = locale;
+export function refreshLocale(): Locale {
+  const next = detectLocale();
+  if (next !== currentLocale) {
+    currentLocale = next;
+    listeners.forEach((listener) => listener(next));
+  }
+  return currentLocale;
+}
+
+export function setLocalePreference(pref: LocalePreference): void {
   try {
     if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, locale);
+      if (pref === "auto") {
+        localStorage.removeItem(STORAGE_KEY);
+      } else {
+        localStorage.setItem(STORAGE_KEY, pref);
+      }
     }
   } catch {
     // Ignore storage access errors
   }
-  listeners.forEach((listener) => listener(locale));
+  const next = pref === "auto" ? detectCockpitLocale() : pref;
+  currentLocale = next;
+  listeners.forEach((listener) => listener(next));
+}
+
+export function setLocale(locale: Locale): void {
+  setLocalePreference(locale);
+}
+
+export function _(text: string, params?: Record<string, string | number>): string {
+  let result = currentLocale === "uk" ? (ukMessages[text] ?? text) : text;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      result = result.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+    }
+  }
+  return result;
 }
 
 export function t(key: TranslationKey, params?: Record<string, string | number>): string {
@@ -62,7 +140,10 @@ export function useTranslation() {
 
   return {
     locale,
+    preference: getLocalePreference(),
     setLocale,
+    setLocalePreference,
     t,
+    _,
   };
 }

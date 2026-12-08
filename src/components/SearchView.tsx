@@ -41,6 +41,7 @@ import { SEARCH_DEBOUNCE_MS } from "../constants";
 import { useRefreshOnActivate } from "../hooks/useRefreshOnActivate";
 import { useResultAnnouncement } from "../contexts/AnnouncerContext";
 import { useRouteOptionsSync, type RouteOptions } from "../hooks/useRoute";
+import { _ } from "../i18n";
 
 const MIN_SEARCH_LENGTH = 1;
 const INSTALLED_CATEGORY = "Show";
@@ -112,7 +113,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
   const filterToggleRef = useRef<ToolbarToggleGroup>(null);
   // PatternFly hardcodes the collapsed toggle's name as "Show Filters".
   useLayoutEffect(() => {
-    filterToggleRef.current?.toggleRef.current?.setAttribute("aria-label", "Show filters");
+    filterToggleRef.current?.toggleRef.current?.setAttribute("aria-label", _("Show filters"));
   });
 
   const { activeSortIndex, activeSortDirection, setActiveSortIndex, getSortParams } = useSortableTable({
@@ -304,7 +305,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
 
     const query = sanitizeSearchInput(searchInput);
     if (query.length < MIN_SEARCH_LENGTH) {
-      setError(`Search query must be at least ${MIN_SEARCH_LENGTH} characters`);
+      setError(_("Search query must be at least {min} characters", { min: MIN_SEARCH_LENGTH }));
       setErrorCode("validation_error");
       setErrorDetails(undefined);
       setUnknownRepo(null);
@@ -394,7 +395,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
     searchInputRef.current?.focus();
   };
 
-  const installedChip = installedFilter !== "all" ? [INSTALLED_FILTER_LABELS[installedFilter]] : [];
+  const installedChip = installedFilter !== "all" ? [_(INSTALLED_FILTER_LABELS[installedFilter])] : [];
   const repoChip = repoFilter !== "all" ? [repoFilter] : [];
 
   const baseRepoOptions = repoFilter !== "all" && !repositoryCounts.some((c) => c.name === repoFilter)
@@ -408,12 +409,15 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
   const allReposCount = repositoryCounts.reduce((sum, c) => sum + c.count, 0);
   const inOtherRepos = allReposCount - (repositoryCounts.find((c) => c.name === repoFilter)?.count ?? 0);
 
-  const inRepo = repoFilter === "all" ? "" : ` in ${repoFilter}`;
   const resultMessage = loading || error
     ? null
     : results.length === 0
-      ? `No packages found for ${currentQuery}${inRepo}`
-      : `${plural(total, "package")} found${inRepo}`;
+      ? (repoFilter === "all"
+        ? _("No packages found for {query}", { query: currentQuery })
+        : _("No packages found for {query} in {repo}", { query: currentQuery, repo: repoFilter }))
+      : (repoFilter === "all"
+        ? _("{packages} found", { packages: plural(total, "package") })
+        : _("{packages} found in {repo}", { packages: plural(total, "package"), repo: repoFilter }));
   useResultAnnouncement(resultMessage, resultKey);
 
   useRouteOptionsSync(
@@ -468,9 +472,9 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
   const errorAlert = error && unknownRepo !== null && unknownRepo === repoFilter ? (
     <Alert
       variant="danger"
-      title="Search failed"
+      title={_("Search failed")}
       className="pf-v6-u-mb-md"
-      actionLinks={<AlertActionLink onClick={handleClearRepoFilter}>Search all repositories</AlertActionLink>}
+      actionLinks={<AlertActionLink onClick={handleClearRepoFilter}>{_("Search all repositories")}</AlertActionLink>}
     >
       {sanitizeErrorMessage(error)}
     </Alert>
@@ -479,8 +483,8 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
       error={error}
       code={errorCode}
       details={errorDetails}
-      title="Search failed"
-      lockMessage="Another package manager operation is in progress. Please wait for it to complete before searching."
+      title={_("Search failed")}
+      lockMessage={_("Another package manager operation is in progress. Please wait for it to complete before searching.")}
       onRetry={currentQuery ? retrySearch : undefined}
       className="pf-v6-u-mb-md"
     />
@@ -493,15 +497,15 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
       <CardBody>
         <Toolbar
           clearAllFilters={handleClearChipFilters}
-          clearFiltersButtonText="Clear filters"
-          numberOfFiltersText={() => `Showing ${[...installedChip, ...repoChip].join(", ")}`}
+          clearFiltersButtonText={_("Clear filters")}
+          numberOfFiltersText={() => _("Showing {filters}", { filters: [...installedChip, ...repoChip].join(", ") })}
         >
           <ToolbarContent>
             <ToolbarItem >
               <SearchInput
                 ref={searchInputRef}
-                placeholder="Search Arch repositories, e.g. linux-lts, python-requests"
-                aria-label="Search Arch repositories"
+                placeholder={_("Search Arch repositories, e.g. linux-lts, python-requests")}
+                aria-label={_("Search Arch repositories")}
                 value={searchInput}
                 onChange={(_event: React.SyntheticEvent, value: string) => setSearchInput(value)}
                 onClear={handleSearchClear}
@@ -513,22 +517,22 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
               <ToolbarFilter
                 labels={installedChip}
                 deleteLabel={handleShowAllResults}
-                categoryName={INSTALLED_CATEGORY}
+                categoryName={_(INSTALLED_CATEGORY)}
                 showToolbarItem={hasSearched}
               >
-                <ToggleGroup aria-label="Installed filter">
+                <ToggleGroup aria-label={_("Installed filter")}>
                   <ToggleGroupItem
-                    text={<>All <Badge isRead>{totalInstalled + totalNotInstalled}</Badge></>}
+                    text={<>{_("All")} <Badge isRead>{totalInstalled + totalNotInstalled}</Badge></>}
                     isSelected={installedFilter === "all"}
                     onChange={() => handleInstalledFilterChange("all")}
                   />
                   <ToggleGroupItem
-                    text={<>Installed <Badge isRead>{totalInstalled}</Badge></>}
+                    text={<>{_("Installed")} <Badge isRead>{totalInstalled}</Badge></>}
                     isSelected={installedFilter === "installed"}
                     onChange={() => handleInstalledFilterChange("installed")}
                   />
                   <ToggleGroupItem
-                    text={<>Not installed <Badge isRead>{totalNotInstalled}</Badge></>}
+                    text={<>{_("Not installed")} <Badge isRead>{totalNotInstalled}</Badge></>}
                     isSelected={installedFilter === "not-installed"}
                     onChange={() => handleInstalledFilterChange("not-installed")}
                   />
@@ -537,11 +541,11 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
               <ToolbarFilter
                 labels={repoChip}
                 deleteLabel={handleClearRepoFilter}
-                categoryName={REPO_CATEGORY}
+                categoryName={_(REPO_CATEGORY)}
                 showToolbarItem={repoOptions.length > 0}
               >
                 <Select
-                  aria-label="Filter by repository"
+                  aria-label={_("Filter by repository")}
                   isOpen={repoSelectOpen}
                   selected={repoFilter}
                   onSelect={(_event: React.MouseEvent | undefined, value: string | number | undefined) => {
@@ -554,14 +558,14 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
                       ref={toggleRef}
                       onClick={() => setRepoSelectOpen(!repoSelectOpen)}
                       isExpanded={repoSelectOpen}
-                      aria-label="Filter by repository"
+                      aria-label={_("Filter by repository")}
                     >
-                      {repoFilter === "all" ? "All repositories" : repoFilter}
+                      {repoFilter === "all" ? _("All repositories") : repoFilter}
                     </MenuToggle>
                   )}
                 >
                   <SelectList>
-                    <SelectOption value="all">All repositories ({allReposCount.toLocaleString()})</SelectOption>
+                    <SelectOption value="all">{_("All repositories ({count})", { count: allReposCount.toLocaleString() })}</SelectOption>
                     {repoOptions.map(({ name, count }) => (
                       <SelectOption key={name} value={name}>
                         {name} ({count.toLocaleString()})
@@ -587,56 +591,60 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
           isRemoved={detailsRemoved}
         >
         {!hasSearched ? (
-          <EmptyState headingLevel="h3" titleText="Search for packages" icon={SearchIcon}>
+          <EmptyState headingLevel="h3" titleText={_("Search for packages")} icon={SearchIcon}>
             <EmptyStateBody>
-              Enter a search term to find packages available in the Arch Linux repositories.
+              {_("Enter a search term to find packages available in the Arch Linux repositories.")}
             </EmptyStateBody>
           </EmptyState>
         ) : loading && results.length === 0 ? (
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Searching repositories">
-            <EmptyStateBody>Looking for matching packages…</EmptyStateBody>
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Searching repositories")}>
+            <EmptyStateBody>{_("Looking for matching packages…")}</EmptyStateBody>
           </EmptyState>
         ) : results.length === 0 && repoFilter !== "all" && inOtherRepos > 0 ? (
-          <EmptyState headingLevel="h3" titleText={`No results in ${repoFilter}`} icon={SearchIcon}>
+          <EmptyState headingLevel="h3" titleText={_("No results in {repo}", { repo: repoFilter })} icon={SearchIcon}>
             <EmptyStateBody>
-              {plural(inOtherRepos, "package")} in other repositories match {currentQuery}.
+              {_("{packages} in other repositories match {query}.", { packages: plural(inOtherRepos, "package"), query: currentQuery })}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={handleClearRepoFilter}>
-                  Clear repository filter
+                  {_("Clear repository filter")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
         ) : results.length === 0 && installedFilter !== "all" && totalInstalled + totalNotInstalled > 0 ? (
-          <EmptyState headingLevel="h3" titleText="No packages found" icon={SearchIcon}>
+          <EmptyState headingLevel="h3" titleText={_("No packages found")} icon={SearchIcon}>
             <EmptyStateBody>
-              No {installedFilter === "installed" ? "installed" : "uninstalled"} package matches {currentQuery}.
+              {installedFilter === "installed"
+                ? _("No installed package matches {query}.", { query: currentQuery })
+                : _("No uninstalled package matches {query}.", { query: currentQuery })}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={handleShowAllResults}>
-                  Show all results
+                  {_("Show all results")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
         ) : results.length === 0 ? (
-          <EmptyState headingLevel="h3" titleText="No packages found" icon={SearchIcon}>
+          <EmptyState headingLevel="h3" titleText={_("No packages found")} icon={SearchIcon}>
             <EmptyStateBody>
-              No package matches &quot;{currentQuery}&quot;{inRepo}.
+              {repoFilter === "all"
+                ? _('No package matches "{query}".', { query: currentQuery })
+                : _('No package matches "{query}" in {repo}.', { query: currentQuery, repo: repoFilter })}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 {repoFilter !== "aur" && (
                   <Button variant="primary" onClick={() => handleRepoFilterChange("aur")}>
-                    Search in AUR
+                    {_("Search in AUR")}
                   </Button>
                 )}
                 {onSearchInstalled && (
                   <Button variant="secondary" onClick={() => onSearchInstalled(currentQuery)}>
-                    Search installed packages
+                    {_("Search installed packages")}
                   </Button>
                 )}
               </EmptyStateActions>
@@ -648,7 +656,9 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
               <ToolbarContent>
                 <ToolbarItem>
                   <span style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
-                    Found {plural(total, "package")}{inRepo}
+                    {repoFilter === "all"
+                      ? _("Found {packages}", { packages: plural(total, "package") })
+                      : _("Found {packages} in {repo}", { packages: plural(total, "package"), repo: repoFilter })}
                   </span>
                 </ToolbarItem>
                 <ToolbarItem variant="pagination" align={{ default: "alignEnd" }}>
@@ -669,15 +679,15 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
                 </div>
               )}
               <div style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.2s" }}>
-              <Table aria-label="Search results" variant="compact">
+              <Table aria-label={_("Search results")} variant="compact">
                 <Thead noWrap>
                   <Tr>
-                    <Th sort={getSortParams(0)}>Name</Th>
-                    <Th>Version</Th>
-                    <Th>Description</Th>
-                    <Th sort={getSortParams(3)}>Repository</Th>
-                    <Th sort={getSortParams(4)}>Status</Th>
-                    <Th screenReaderText="Actions" />
+                    <Th sort={getSortParams(0)}>{_("Name")}</Th>
+                    <Th>{_("Version")}</Th>
+                    <Th>{_("Description")}</Th>
+                    <Th sort={getSortParams(3)}>{_("Repository")}</Th>
+                    <Th sort={getSortParams(4)}>{_("Status")}</Th>
+                    <Th screenReaderText={_("Actions")} />
                   </Tr>
                 </Thead>
                 <Tbody>
@@ -688,25 +698,27 @@ export const SearchView: React.FC<SearchViewProps> = ({ routeOptions, onRouteCha
                       onRowClick={(event) => !fromRowActions(event) && handleRowClick(pkg)}
                       {...detailsRowProps(activeRowKey === rowKey(pkg))}
                     >
-                      <Td dataLabel="Name">
+                      <Td dataLabel={_("Name")}>
                         <Button variant="link" isInline className="pf-v6-u-p-0" {...{ [DETAILS_TRIGGER_ATTR]: rowKey(pkg) }}>
                           {pkg.name}
                         </Button>
                       </Td>
-                      <Td dataLabel="Version"><Label isCompact variant="outline">{pkg.version}</Label></Td>
-                      <Td dataLabel="Description">{pkg.description || "-"}</Td>
-                      <Td dataLabel="Repository">
+                      <Td dataLabel={_("Version")}><Label isCompact variant="outline">{pkg.version}</Label></Td>
+                      <Td dataLabel={_("Description")}>{pkg.description || "-"}</Td>
+                      <Td dataLabel={_("Repository")}>
                         <Label isCompact color={pkg.repository === "aur" ? "purple" : "grey"}>
                           {pkg.repository}
                         </Label>
                       </Td>
-                      <Td dataLabel="Status">
+                      <Td dataLabel={_("Status")}>
                         {pkg.installed ? (
                           <Label color="green">
-                            Installed{pkg.installed_version !== pkg.version ? ` (${pkg.installed_version})` : ""}
+                            {pkg.installed_version !== pkg.version
+                              ? _("Installed ({version})", { version: pkg.installed_version ?? "" })
+                              : _("Installed")}
                           </Label>
                         ) : (
-                          <Label color="grey">Not installed</Label>
+                          <Label color="grey">{_("Not installed")}</Label>
                         )}
                       </Td>
                       <Td isActionCell>

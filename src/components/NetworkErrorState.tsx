@@ -8,7 +8,7 @@ import {
 } from "@patternfly/react-core";
 import { DisconnectedIcon } from "@patternfly/react-icons";
 import { ARCH_STATUS_URL } from "../constants";
-import { t } from "../i18n";
+import { _, t } from "../i18n";
 
 interface NetworkErrorStateProps {
   /** What couldn't be loaded, e.g. "updates", "mirror status". */
@@ -28,7 +28,7 @@ interface NetworkErrorStateProps {
 export const NetworkErrorState: React.FunctionComponent<NetworkErrorStateProps> = ({
   resource,
   onRetry,
-  retryLabel = "Try again",
+  retryLabel = _("Try again"),
   onDismiss,
   headingLevel = "h2",
   onViewMirrors,
@@ -36,14 +36,14 @@ export const NetworkErrorState: React.FunctionComponent<NetworkErrorStateProps> 
   <EmptyState
     headingLevel={headingLevel}
     icon={DisconnectedIcon}
-    titleText="Can't reach Arch Linux services"
+    titleText={_("Can't reach Arch Linux services")}
     status="warning"
   >
     <EmptyStateBody>
-      {resource ? `Couldn't load ${resource}. ` : null}
-      Check the host&apos;s network connection or the{" "}
+      {resource ? `${_("Couldn't load {resource}.", { resource })} ` : null}
+      {_("Check the host's network connection or the")}{" "}
       <a href={ARCH_STATUS_URL} target="_blank" rel="noopener noreferrer">
-        Arch Linux status page
+        {_("Arch Linux status page")}
       </a>
       .
       {onViewMirrors && (
@@ -67,7 +67,7 @@ export const NetworkErrorState: React.FunctionComponent<NetworkErrorStateProps> 
           )}
           {onDismiss && (
             <Button variant="link" onClick={onDismiss}>
-              Dismiss
+              {_("Dismiss")}
             </Button>
           )}
         </EmptyStateActions>

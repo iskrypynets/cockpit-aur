@@ -56,7 +56,8 @@ import { toLoadFailure, type LoadFailure } from "./LoadErrorState";
 import { severityColor } from "../severity";
 import { TimeAgo } from "./TimeAgo";
 import { HelpPopover } from "./HelpPopover";
-import { errorText, ignoreNotice, plural, sanitizeUrl, sanitizeErrorMessage } from "../utils";
+import { _ } from "../i18n";
+import { errorText, ignoreNotice, sanitizeUrl, sanitizeErrorMessage } from "../utils";
 import { vercmp } from "../vercmp";
 import { useDowngrade } from "../contexts/DowngradeContext";
 import { PackageActionModal, installConfig, reinstallConfig, uninstallConfig } from "./PackageActionModal";
@@ -124,12 +125,12 @@ const PackageSecuritySection: React.FC<{ name: string; headingLevel: "h2" | "h3"
   }, [name]);
 
   if (state === "loading") {
-    return <Spinner size="md" aria-label="Loading advisories" className="pf-v6-u-mt-md" />;
+    return <Spinner size="md" aria-label={_("Loading advisories")} className="pf-v6-u-mt-md" />;
   }
   if (state === "error") {
     return (
       <p className="pf-v6-u-mt-md pf-v6-u-color-200">
-        Could not load security advisories: {sanitizeErrorMessage(err)}
+        {_("Could not load security advisories: {error}", { error: sanitizeErrorMessage(err) })}
       </p>
     );
   }
@@ -158,12 +159,12 @@ const PackageSecuritySection: React.FC<{ name: string; headingLevel: "h2" | "h3"
     );
 
   return (
-    <section aria-label="Security advisories" className="pf-v6-u-mt-md">
-      <Title headingLevel={headingLevel} size="md" className="pf-v6-u-mb-sm">Security advisories</Title>
+    <section aria-label={_("Security advisories")} className="pf-v6-u-mt-md">
+      <Title headingLevel={headingLevel} size="md" className="pf-v6-u-mb-sm">{_("Security advisories")}</Title>
       <DescriptionList isCompact>
-        {section("Advisories", info.advisories, (a) => `${a.name} (${a.severity}, ${a.date})`)}
-        {section("Groups", info.groups, (g) => `${g.name} (${g.status})`)}
-        {section("Issues", info.issues, (i) => `${i.name} (${i.issue_type}, ${i.status})`)}
+        {section(_("Advisories"), info.advisories, (a) => `${a.name} (${a.severity}, ${a.date})`)}
+        {section(_("Groups"), info.groups, (g) => `${g.name} (${g.status})`)}
+        {section(_("Issues"), info.issues, (i) => `${i.name} (${i.issue_type}, ${i.status})`)}
       </DescriptionList>
     </section>
   );
@@ -373,11 +374,11 @@ export function usePackageDetailsPanel({
 
   const gateFor = (action: string) => mutationGate(action, canAdminister, transaction);
   const busyReason = busy === "ignore"
-    ? `${ignored ? "Unignoring" : "Ignoring"} ${name}…`
-    : busy === "reason" ? `Changing the install reason of ${name}…` : undefined;
+    ? (ignored ? _("Unignoring {name}…", { name: name ?? "" }) : _("Ignoring {name}…", { name: name ?? "" }))
+    : busy === "reason" ? _("Changing the install reason of {name}…", { name: name ?? "" }) : undefined;
   const undoBlockedReason = busy === "ignore"
-    ? `Wait for ${ignored ? "unignoring" : "ignoring"} ${name} to finish`
-    : busy === "reason" ? `Wait for the install reason change of ${name} to finish` : undefined;
+    ? (ignored ? _("Wait for unignoring {name} to finish", { name: name ?? "" }) : _("Wait for ignoring {name} to finish", { name: name ?? "" }))
+    : busy === "reason" ? _("Wait for the install reason change of {name} to finish", { name: name ?? "" }) : undefined;
 
   const refreshAfter = async (pkg: string, title: string) => {
     const reads = [pkg];
@@ -402,12 +403,12 @@ export function usePackageDetailsPanel({
       setHighlight({ name: target.name, field: "reason" });
       setNotice({
         name: target.name,
-        title: `${target.name} is now marked as ${reasonPhrase(result.reason)}`,
+        title: _("{name} is now marked as {reason}", { name: target.name, reason: reasonPhrase(result.reason) }),
         undo: isUndo ? undefined : () => changeReason(next, result.previous, true),
         orphan: result.reason === "dependency" && next.required_by.length === 0 && next.optional_for.length === 0,
       });
     } catch (err) {
-      setActionError({ name: target.name, title: `Could not change the install reason of ${target.name}`, ...toLoadFailure(err) });
+      setActionError({ name: target.name, title: _("Could not change the install reason of {name}", { name: target.name }), ...toLoadFailure(err) });
     } finally {
       setBusy(null);
     }
@@ -436,7 +437,7 @@ export function usePackageDetailsPanel({
         undo: isUndo ? undefined : () => changeIgnore(pkg, !ignore, true),
       });
     } catch (err) {
-      setActionError({ name: pkg, title: ignore ? `Could not ignore ${pkg}` : `Could not unignore ${pkg}`, ...toLoadFailure(err) });
+      setActionError({ name: pkg, title: ignore ? _("Could not ignore {name}", { name: pkg }) : _("Could not unignore {name}", { name: pkg }), ...toLoadFailure(err) });
     } finally {
       setBusy(null);
     }
@@ -494,8 +495,13 @@ export function usePackageDetailsPanel({
         const nowIgnored = ignoredList?.packages?.includes(readBack.name);
         if (nowIgnored !== undefined && nowIgnored !== ignoredRef.current[readBack.name]) ignoreChanged(readBack.name, nowIgnored);
         if (next.version !== readBack.version) {
-          const verb = vercmp(next.version, readBack.version) < 0 ? "downgraded" : "upgraded";
-          setNotice({ name: readBack.name, title: `${readBack.name} ${verb} to ${next.version}` });
+          const isDowngrade = vercmp(next.version, readBack.version) < 0;
+          setNotice({
+            name: readBack.name,
+            title: isDowngrade
+              ? _("{name} downgraded to {version}", { name: readBack.name, version: next.version })
+              : _("{name} upgraded to {version}", { name: readBack.name, version: next.version }),
+          });
         }
       },
       () => {
@@ -527,14 +533,14 @@ export function usePackageDetailsPanel({
         onComplete: () => {
           setAurInstalling(false);
           setPkgbuildOpen(false);
-          void refreshAfter(pkgName, `Successfully installed ${pkgName}`);
+          void refreshAfter(pkgName, _("Successfully installed {name}", { name: pkgName }));
           onPackageInstalled?.();
         },
         onError: (err) => {
           setAurInstalling(false);
           setActionError({
             name: pkgName,
-            title: `Could not install ${pkgName}`,
+            title: _("Could not install {name}", { name: pkgName }),
             ...toLoadFailure(err),
           });
         },
@@ -586,14 +592,14 @@ export function usePackageDetailsPanel({
   const highlighted = (field: "reason" | "ignore") => highlight !== null && highlight.name === name && highlight.field === field;
   const title = (
         details
-          ? <>{details.name} <Label isCompact variant="outline">{details.version}</Label> <Label isCompact color="grey">{repository || "user"}</Label>{otherInstalledVersion && <> <Label isCompact variant="outline" color="blue">Installed: {otherInstalledVersion}</Label></>}{isInstalled && !repository && " "}{isInstalled && !repository && (
+          ? <>{details.name} <Label isCompact variant="outline">{details.version}</Label> <Label isCompact color="grey">{repository || _("user")}</Label>{otherInstalledVersion && <> <Label isCompact variant="outline" color="blue">{_("Installed: {version}", { version: otherInstalledVersion })}</Label></>}{isInstalled && !repository && " "}{isInstalled && !repository && (
               <HelpPopover
-                label="user package"
-                header="User package"
-                body="This package is not from an official repository. It may have been installed from the AUR, built manually with makepkg, or installed from a local PKGBUILD."
+                label={_("user package")}
+                header={_("User package")}
+                body={_("This package is not from an official repository. It may have been installed from the AUR, built manually with makepkg, or installed from a local PKGBUILD.")}
               />
             )}</>
-          : (shownError ? "Package details" : "Loading…")
+          : (shownError ? _("Package details") : _("Loading…"))
   );
 
   const body = (
@@ -604,7 +610,7 @@ export function usePackageDetailsPanel({
             variant="link"
             isInline
             icon={<ArrowLeftIcon />}
-            aria-label={`Back to ${rootName}`}
+            aria-label={_("Back to {name}", { name: rootName })}
             onClick={backToRoot}
             className="pf-v6-u-mb-md"
           >
@@ -617,12 +623,12 @@ export function usePackageDetailsPanel({
           <EmptyState headingLevel={headingLevel} icon={ExclamationCircleIcon} titleText={shownError}>
             <EmptyStateFooter>
               <EmptyStateActions>
-                <Button variant="primary" onClick={onUserClose ?? leaveAll}>Close</Button>
+                <Button variant="primary" onClick={onUserClose ?? leaveAll}>{_("Close")}</Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
         ) : shownError && !details ? (
-          <EmptyState headingLevel={headingLevel} icon={ExclamationCircleIcon} titleText={shownErrorCode === "not_found" ? "Package not found" : "Could not load package details"}>
+          <EmptyState headingLevel={headingLevel} icon={ExclamationCircleIcon} titleText={shownErrorCode === "not_found" ? _("Package not found") : _("Could not load package details")}>
             <EmptyStateBody>
               {sanitizeErrorMessage(shownError)}
               <ErrorDetails details={shownErrorContext} />
@@ -631,7 +637,7 @@ export function usePackageDetailsPanel({
         ) : details ? (
           <>
           {shownError && (
-            <Alert component={headingLevel} variant="warning" isInline title="Could not refresh package details" className="pf-v6-u-mb-md">
+            <Alert component={headingLevel} variant="warning" isInline title={_("Could not refresh package details")} className="pf-v6-u-mb-md">
               {sanitizeErrorMessage(shownError)}
               <ErrorDetails details={shownErrorContext} />
             </Alert>
@@ -651,7 +657,7 @@ export function usePackageDetailsPanel({
 
 
           <DescriptionListGroup>
-            <DescriptionListTerm>Description</DescriptionListTerm>
+            <DescriptionListTerm>{_("Description")}</DescriptionListTerm>
             <DescriptionListDescription>
               {details.description || "-"}
             </DescriptionListDescription>
@@ -661,7 +667,7 @@ export function usePackageDetailsPanel({
             const safeUrl = sanitizeUrl(details.url);
             return safeUrl ? (
               <DescriptionListGroup>
-                <DescriptionListTerm>URL</DescriptionListTerm>
+                <DescriptionListTerm>{_("URL")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   <a href={safeUrl} target="_blank" rel="noopener noreferrer">
                     {safeUrl}
@@ -673,14 +679,14 @@ export function usePackageDetailsPanel({
 
           {repository && ["core", "extra", "multilib"].includes(repository) && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Package source</DescriptionListTerm>
+              <DescriptionListTerm>{_("Package source")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <a
                   href={`https://gitlab.archlinux.org/archlinux/packaging/packages/${encodeURIComponent(details.name)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  View on Arch GitLab
+                  {_("View on Arch GitLab")}
                 </a>
               </DescriptionListDescription>
             </DescriptionListGroup>
@@ -688,7 +694,7 @@ export function usePackageDetailsPanel({
 
           {details.licenses.length > 0 && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Licenses</DescriptionListTerm>
+              <DescriptionListTerm>{_("Licenses")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <LabelGroup>
                   {details.licenses.map((license: string) => (
@@ -717,11 +723,11 @@ export function usePackageDetailsPanel({
           {"groups" in details && details.groups.length > 0 && (
             <DescriptionListGroup>
               <DescriptionListTerm>
-                Groups{" "}
+                {_("Groups")}{" "}
                 <HelpPopover
-                  label="package groups"
-                  header="Package groups"
-                  body="Named collections of related packages. Installing a group (e.g. 'base-devel') installs all its members at once. Membership is defined by the packager, not by dependencies."
+                  label={_("package groups")}
+                  header={_("Package groups")}
+                  body={_("Named collections of related packages. Installing a group (e.g. 'base-devel') installs all its members at once. Membership is defined by the packager, not by dependencies.")}
                 />
               </DescriptionListTerm>
               <DescriptionListDescription>
@@ -737,11 +743,11 @@ export function usePackageDetailsPanel({
           {"architecture" in details && details.architecture && (
             <DescriptionListGroup>
               <DescriptionListTerm>
-                Architecture{" "}
+                {_("Architecture")}{" "}
                 <HelpPopover
-                  label="package architecture"
-                  header="Package architecture"
-                  body="The CPU architecture this package was built for. 'x86_64' is compiled native code. 'any' means the package is architecture-independent (scripts, data, fonts, etc.)."
+                  label={_("package architecture")}
+                  header={_("Package architecture")}
+                  body={_("The CPU architecture this package was built for. 'x86_64' is compiled native code. 'any' means the package is architecture-independent (scripts, data, fonts, etc.).")}
                 />
               </DescriptionListTerm>
               <DescriptionListDescription>
@@ -753,7 +759,7 @@ export function usePackageDetailsPanel({
           {isAurPackage(details) && (
             <>
               <DescriptionListGroup>
-                <DescriptionListTerm>Maintainer</DescriptionListTerm>
+                <DescriptionListTerm>{_("Maintainer")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   {details.maintainer ? (
                     <a
@@ -764,26 +770,26 @@ export function usePackageDetailsPanel({
                       {details.maintainer}
                     </a>
                   ) : (
-                    <Label color="red">Orphan (unmaintained)</Label>
+                    <Label color="red">{_("Orphan (unmaintained)")}</Label>
                   )}
                 </DescriptionListDescription>
               </DescriptionListGroup>
 
               <DescriptionListGroup>
-                <DescriptionListTerm>Votes &amp; Popularity</DescriptionListTerm>
+                <DescriptionListTerm>{_("Votes & Popularity")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   <Label isCompact color="blue">
-                    {details.num_votes} votes
+                    {_("{count} votes", { count: details.num_votes })}
                   </Label>{" "}
                   <Label isCompact variant="outline">
-                    {details.popularity.toFixed(2)} popularity
+                    {_("{popularity} popularity", { popularity: details.popularity.toFixed(2) })}
                   </Label>
                 </DescriptionListDescription>
               </DescriptionListGroup>
 
               {details.first_submitted && (
                 <DescriptionListGroup>
-                  <DescriptionListTerm>First submitted</DescriptionListTerm>
+                  <DescriptionListTerm>{_("First submitted")}</DescriptionListTerm>
                   <DescriptionListDescription>
                     <TimeAgo timestamp={details.first_submitted} />
                   </DescriptionListDescription>
@@ -792,7 +798,7 @@ export function usePackageDetailsPanel({
 
               {details.last_modified && (
                 <DescriptionListGroup>
-                  <DescriptionListTerm>Last modified</DescriptionListTerm>
+                  <DescriptionListTerm>{_("Last modified")}</DescriptionListTerm>
                   <DescriptionListDescription>
                     <TimeAgo timestamp={details.last_modified} />
                   </DescriptionListDescription>
@@ -800,14 +806,14 @@ export function usePackageDetailsPanel({
               )}
 
               <DescriptionListGroup>
-                <DescriptionListTerm>AUR Page</DescriptionListTerm>
+                <DescriptionListTerm>{_("AUR Page")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   <a
                     href={`https://aur.archlinux.org/packages/${encodeURIComponent(details.name)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    View on aur.archlinux.org
+                    {_("View on aur.archlinux.org")}
                   </a>
                 </DescriptionListDescription>
               </DescriptionListGroup>
@@ -816,7 +822,7 @@ export function usePackageDetailsPanel({
 
           {!isInstalled && "download_size" in details && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Download size</DescriptionListTerm>
+              <DescriptionListTerm>{_("Download size")}</DescriptionListTerm>
               <DescriptionListDescription>
                 {formatSize(details.download_size)}
               </DescriptionListDescription>
@@ -825,7 +831,7 @@ export function usePackageDetailsPanel({
 
           {"installed_size" in details && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Installed size</DescriptionListTerm>
+              <DescriptionListTerm>{_("Installed size")}</DescriptionListTerm>
               <DescriptionListDescription>
                 {formatSize(details.installed_size)}
               </DescriptionListDescription>
@@ -834,12 +840,12 @@ export function usePackageDetailsPanel({
 
           {ignored !== undefined && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Upgrades</DescriptionListTerm>
+              <DescriptionListTerm>{_("Upgrades")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <span style={highlightStyle(highlighted("ignore"))} data-highlighted={highlighted("ignore") || undefined}>
                   {ignored
-                    ? <Label color="orange" icon={<BanIcon />}>Ignored</Label>
-                    : <Label variant="outline">Included</Label>}
+                    ? <Label color="orange" icon={<BanIcon />}>{_("Ignored")}</Label>
+                    : <Label variant="outline">{_("Included")}</Label>}
                 </span>
               </DescriptionListDescription>
             </DescriptionListGroup>
@@ -847,7 +853,7 @@ export function usePackageDetailsPanel({
 
           {"build_date" in details && details.build_date && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Build date</DescriptionListTerm>
+              <DescriptionListTerm>{_("Build date")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <TimeAgo timestamp={details.build_date} />
               </DescriptionListDescription>
@@ -857,7 +863,7 @@ export function usePackageDetailsPanel({
           {isInstalledPackage(details) && (
             <>
               <DescriptionListGroup>
-                <DescriptionListTerm>Install date</DescriptionListTerm>
+                <DescriptionListTerm>{_("Install date")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   <TimeAgo timestamp={details.install_date} />
                 </DescriptionListDescription>
@@ -865,17 +871,17 @@ export function usePackageDetailsPanel({
 
               <DescriptionListGroup>
                 <DescriptionListTerm>
-                  Install reason{" "}
+                  {_("Install reason")}{" "}
                   <HelpPopover
-                    label="install reason"
-                    header="Install reason"
-                    body="'Explicit' means you installed this package directly. 'Dependency' means it was pulled in as a requirement of another package. Dependencies no longer required by anything become orphans."
+                    label={_("install reason")}
+                    header={_("Install reason")}
+                    body={_("'Explicit' means you installed this package directly. 'Dependency' means it was pulled in as a requirement of another package. Dependencies no longer required by anything become orphans.")}
                   />
                 </DescriptionListTerm>
                 <DescriptionListDescription>
                   <span style={highlightStyle(highlighted("reason"))} data-highlighted={highlighted("reason") || undefined}>
                     <Label color={details.reason === "explicit" ? "blue" : "grey"}>
-                      {details.reason}
+                      {_(details.reason)}
                     </Label>
                   </span>
                 </DescriptionListDescription>
@@ -886,20 +892,22 @@ export function usePackageDetailsPanel({
           {isInstalledPackage(details) && details.update_stats && (
             <>
               <DescriptionListGroup>
-                <DescriptionListTerm>Updates</DescriptionListTerm>
+                <DescriptionListTerm>{_("Updates")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   {details.update_stats.update_count === 0
-                    ? "Never updated"
-                    : plural(details.update_stats.update_count, "update")}
+                    ? _("Never updated")
+                    : details.update_stats.update_count === 1
+                      ? _("{count} update", { count: details.update_stats.update_count })
+                      : _("{count} updates", { count: details.update_stats.update_count })}
                   {details.update_stats.avg_days_between_updates !== null && (
-                    <> (avg. every {details.update_stats.avg_days_between_updates.toFixed(0)} days)</>
+                    <> {_("(avg. every {days} days)", { days: details.update_stats.avg_days_between_updates.toFixed(0) })}</>
                   )}
                 </DescriptionListDescription>
               </DescriptionListGroup>
 
               {details.update_stats.first_installed && (
                 <DescriptionListGroup>
-                  <DescriptionListTerm>First installed</DescriptionListTerm>
+                  <DescriptionListTerm>{_("First installed")}</DescriptionListTerm>
                   <DescriptionListDescription>
                     <TimeAgo timestamp={details.update_stats.first_installed} />
                   </DescriptionListDescription>
@@ -908,7 +916,7 @@ export function usePackageDetailsPanel({
 
               {details.update_stats.last_updated && (
                 <DescriptionListGroup>
-                  <DescriptionListTerm>Last updated</DescriptionListTerm>
+                  <DescriptionListTerm>{_("Last updated")}</DescriptionListTerm>
                   <DescriptionListDescription>
                     <TimeAgo timestamp={details.update_stats.last_updated} />
                   </DescriptionListDescription>
@@ -920,7 +928,7 @@ export function usePackageDetailsPanel({
 
           {details.depends.length > 0 && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Dependencies</DescriptionListTerm>
+              <DescriptionListTerm>{_("Dependencies")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <LabelGroup numLabels={10}>
                   {details.depends.map((dep: string) => (
@@ -937,7 +945,7 @@ export function usePackageDetailsPanel({
             if (optDepends.length === 0) return null;
             return (
               <DescriptionListGroup>
-                <DescriptionListTerm>Optional dependencies</DescriptionListTerm>
+                <DescriptionListTerm>{_("Optional dependencies")}</DescriptionListTerm>
                 <DescriptionListDescription>
                   <List isPlain>
                     {optDepends.map((dep: string) => {
@@ -950,7 +958,7 @@ export function usePackageDetailsPanel({
                           </Button>
                           {rest}
                           {installedOpts?.includes(depName) && (
-                            <>{" "}<Label isCompact color="green">installed</Label></>
+                            <>{" "}<Label isCompact color="green">{_("installed")}</Label></>
                           )}
                         </ListItem>
                       );
@@ -963,7 +971,7 @@ export function usePackageDetailsPanel({
 
           {"make_depends" in details && details.make_depends.length > 0 && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Build dependencies (makedepends)</DescriptionListTerm>
+              <DescriptionListTerm>{_("Build dependencies (makedepends)")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <LabelGroup numLabels={10}>
                   {details.make_depends.map((dep: string) => (
@@ -977,11 +985,11 @@ export function usePackageDetailsPanel({
           {details.provides.length > 0 && (
             <DescriptionListGroup>
               <DescriptionListTerm>
-                Provides{" "}
+                {_("Provides")}{" "}
                 <HelpPopover
-                  label="virtual packages"
-                  header="Virtual packages"
-                  body="Other package names that this package satisfies. If another package depends on a name listed here, this package fulfills that dependency."
+                  label={_("virtual packages")}
+                  header={_("Virtual packages")}
+                  body={_("Other package names that this package satisfies. If another package depends on a name listed here, this package fulfills that dependency.")}
                 />
               </DescriptionListTerm>
               <DescriptionListDescription>
@@ -997,11 +1005,11 @@ export function usePackageDetailsPanel({
           {details.conflicts.length > 0 && (
             <DescriptionListGroup>
               <DescriptionListTerm>
-                Conflicts{" "}
+                {_("Conflicts")}{" "}
                 <HelpPopover
-                  label="package conflicts"
-                  header="Package conflicts"
-                  body="Packages that cannot be installed alongside this one. Pacman will refuse to install both simultaneously and will prompt you to remove the conflicting package."
+                  label={_("package conflicts")}
+                  header={_("Package conflicts")}
+                  body={_("Packages that cannot be installed alongside this one. Pacman will refuse to install both simultaneously and will prompt you to remove the conflicting package.")}
                 />
               </DescriptionListTerm>
               <DescriptionListDescription>
@@ -1017,11 +1025,11 @@ export function usePackageDetailsPanel({
           {"replaces" in details && details.replaces && details.replaces.length > 0 && (
             <DescriptionListGroup>
               <DescriptionListTerm>
-                Replaces{" "}
+                {_("Replaces")}{" "}
                 <HelpPopover
-                  label="package replacement"
-                  header="Package replacement"
-                  body="Packages that this one supersedes. During a system upgrade, pacman will automatically remove the listed packages and install this one instead."
+                  label={_("package replacement")}
+                  header={_("Package replacement")}
+                  body={_("Packages that this one supersedes. During a system upgrade, pacman will automatically remove the listed packages and install this one instead.")}
                 />
               </DescriptionListTerm>
               <DescriptionListDescription>
@@ -1036,7 +1044,7 @@ export function usePackageDetailsPanel({
 
           {isInstalledPackage(details) && details.required_by.length > 0 && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Required by</DescriptionListTerm>
+              <DescriptionListTerm>{_("Required by")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <LabelGroup numLabels={10}>
                   {details.required_by.map((r: string) => (
@@ -1049,7 +1057,7 @@ export function usePackageDetailsPanel({
 
           {isInstalledPackage(details) && details.optional_for.length > 0 && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Optional for</DescriptionListTerm>
+              <DescriptionListTerm>{_("Optional for")}</DescriptionListTerm>
               <DescriptionListDescription>
                 <LabelGroup numLabels={10}>
                   {details.optional_for.map((o: string) => (
@@ -1063,14 +1071,14 @@ export function usePackageDetailsPanel({
 
           {isInstalledPackage(details) && details.packager && (
             <DescriptionListGroup>
-              <DescriptionListTerm>Packager</DescriptionListTerm>
+              <DescriptionListTerm>{_("Packager")}</DescriptionListTerm>
               <DescriptionListDescription>
                 {details.packager}{" "}
                 {details.packager === "Unknown Packager" && (
                   <HelpPopover
-                    label="unknown packager"
-                    header="Unknown packager"
-                    body={'This package was built locally without a PACKAGER configured in makepkg.conf. This is common for AUR packages. To set your packager identity, add PACKAGER="Your Name <email>" to ~/.makepkg.conf'}
+                    label={_("unknown packager")}
+                    header={_("Unknown packager")}
+                    body={_('This package was built locally without a PACKAGER configured in makepkg.conf. This is common for AUR packages. To set your packager identity, add PACKAGER="Your Name <email>" to ~/.makepkg.conf')}
                   />
                 )}
               </DescriptionListDescription>
@@ -1080,11 +1088,11 @@ export function usePackageDetailsPanel({
           {isInstalledPackage(details) && details.validation.length > 0 && (
             <DescriptionListGroup>
               <DescriptionListTerm>
-                Validation{" "}
+                {_("Validation")}{" "}
                 <HelpPopover
-                  label="package validation"
-                  header="Package validation"
-                  body="How this package was verified at install time. PGP means its signature was checked against the pacman keyring. SHA256 means file integrity was verified via hash. 'none' means no verification was performed."
+                  label={_("package validation")}
+                  header={_("Package validation")}
+                  body={_("How this package was verified at install time. PGP means its signature was checked against the pacman keyring. SHA256 means file integrity was verified via hash. 'none' means no verification was performed.")}
                 />
               </DescriptionListTerm>
               <DescriptionListDescription>
@@ -1127,7 +1135,7 @@ export function usePackageDetailsPanel({
             actionLinks={(notice.undo || (notice.orphan && nav.onViewOrphans)) && (
               <>
                 {notice.undo && (
-                  <UndoLink label="Undo" reason={undoBlockedReason} onClick={notice.undo} />
+                  <UndoLink label={_("Undo")} reason={undoBlockedReason} onClick={notice.undo} />
                 )}
                 {notice.orphan && nav.onViewOrphans && (
                   <AlertActionLink
@@ -1136,13 +1144,13 @@ export function usePackageDetailsPanel({
                       leaveAll();
                     }}
                   >
-                    View orphans
+                    {_("View orphans")}
                   </AlertActionLink>
                 )}
               </>
             )}
           >
-            {notice.orphan && "Nothing requires it, so it is now an orphan."}
+            {notice.orphan && _("Nothing requires it, so it is now an orphan.")}
           </Alert>
         )}
       </AlertGroup>
@@ -1157,13 +1165,13 @@ export function usePackageDetailsPanel({
                 variant="secondary"
                 onClick={() => setPkgbuildOpen(true)}
               >
-                Review PKGBUILD
+                {_("Review PKGBUILD")}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => setPkgbuildOpen(true)}
               >
-                {details.installed ? "Reinstall with Yay" : "Install with Yay"}
+                {details.installed ? _("Reinstall with Yay") : _("Install with Yay")}
               </Button>
             </>
           )}
@@ -1193,7 +1201,7 @@ export function usePackageDetailsPanel({
                   aria-busy={busy !== null || undefined}
                   icon={busy !== null ? <span aria-hidden="true"><Spinner size="sm" /></span> : undefined}
                 >
-                  Actions
+                  {_("Actions")}
                 </MenuToggle>
               )}
             >
@@ -1241,7 +1249,7 @@ export function usePackageDetailsPanel({
         onClose={() => setReinstallTarget(null)}
         onSuccess={() => {
           onPackageInstalled?.();
-          void refreshAfter(reinstallTarget.name, `${reinstallTarget.name} reinstalled`);
+          void refreshAfter(reinstallTarget.name, _("{name} reinstalled", { name: reinstallTarget.name }));
         }}
       />
     )}
@@ -1255,7 +1263,7 @@ export function usePackageDetailsPanel({
         onClose={() => setInstallTarget(null)}
         onSuccess={() => {
           onPackageInstalled?.();
-          void refreshAfter(installTarget.name, `${installTarget.name} installed`);
+          void refreshAfter(installTarget.name, _("{name} installed", { name: installTarget.name }));
         }}
       />
     )}

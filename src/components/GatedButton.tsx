@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Button, DropdownItem, Tooltip, type ButtonProps, type DropdownItemProps } from "@patternfly/react-core";
 import type { MutationGate } from "../hooks/useMutationGate";
+import { _ } from "../i18n";
 
 interface GateProps {
   /** Mutation gate; its reason wins over disabledReason. */
@@ -10,7 +11,7 @@ interface GateProps {
 }
 
 function blockReason({ gate, disabledReason }: GateProps): string | undefined {
-  if (gate?.blocked) return gate.reason ?? "Unavailable";
+  if (gate?.blocked) return gate.reason ?? _("Unavailable");
   return disabledReason || undefined;
 }
 

@@ -58,6 +58,7 @@ import { vercmp } from "../vercmp";
 import { RunSession, useRunInBackground, useRunSnapshot, type RunStatus } from "./TransactionHost";
 import { useAdminPermission } from "../hooks/useAdminPermission";
 import { mutationGate, useActiveTransaction } from "../hooks/useMutationGate";
+import { _ } from "../i18n";
 
 type ModalState = "loading" | "select" | "previewing" | "confirm" | "downgrading" | "cancelling" | "success" | "stopped" | "failed" | "error";
 type DowngradeSource = "cache" | "archive";
@@ -161,7 +162,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
   const [ignoreResult, setIgnoreResult] = useState<{ ignored: boolean; undone: boolean } | { error: string } | null>(null);
   const canAdminister = useAdminPermission();
   const transaction = useActiveTransaction();
-  const commitGate = mutationGate("change package versions", canAdminister, transaction);
+  const commitGate = mutationGate(_("change package versions"), canAdminister, transaction);
 
   useEffect(() => session?.subscribe(() => setLastEventAt(Date.now())), [session]);
 
@@ -399,7 +400,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
     const version = selectedVersion;
     setConfirmingStop(false);
     setIsDetailsExpanded(true);
-    const next = new RunSession(`${version.is_older ? "Downgrade" : "Upgrade"} ${packageName}`);
+    const next = new RunSession(version.is_older ? _("Downgrade {name}", { name: packageName }) : _("Upgrade {name}", { name: packageName }));
     handedOffRef.current = false;
     setIgnoreResult(null);
     setIgnored(undefined);
@@ -526,11 +527,19 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
     };
   }, [debouncedFilter, source, versions, packageName, serverResults]);
 
-  const stopVerb = selectedVersion?.is_older ? "downgrading" : "upgrading";
-  const verb = (selectedVersion?.is_older ?? true) ? "Downgrade" : "Upgrade";
+  const isDowngrade = selectedVersion?.is_older ?? true;
   const others = preview ? preview.add.length + preview.remove.length - 1 : 0;
-  const commitLabel = `${verb} ${packageName} to ${selectedVersion?.version}` +
-    (others > 0 ? ` and ${others} ${others === 1 ? "package" : "packages"}` : "");
+  const commitLabel = isDowngrade
+    ? (others <= 0
+      ? _("Downgrade {name} to {version}", { name: packageName, version: selectedVersion?.version ?? "" })
+      : others === 1
+        ? _("Downgrade {name} to {version} and {count} package", { name: packageName, version: selectedVersion?.version ?? "", count: others })
+        : _("Downgrade {name} to {version} and {count} packages", { name: packageName, version: selectedVersion?.version ?? "", count: others }))
+    : (others <= 0
+      ? _("Upgrade {name} to {version}", { name: packageName, version: selectedVersion?.version ?? "" })
+      : others === 1
+        ? _("Upgrade {name} to {version} and {count} package", { name: packageName, version: selectedVersion?.version ?? "", count: others })
+        : _("Upgrade {name} to {version} and {count} packages", { name: packageName, version: selectedVersion?.version ?? "", count: others }));
   const previewFailed = previewError !== null || (preview !== null && !preview.success);
   // Removing or downgrading anything besides the target is what makes this more than a reversible version swap.
   const changesOthers = preview !== null && (
@@ -538,17 +547,17 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
     preview.add.some((a) => a.name !== packageName && a.old_version !== undefined && vercmp(a.version, a.old_version) < 0)
   );
   const downloading = download !== null && !(download.total !== undefined && (download.downloaded ?? 0) >= download.total);
-  const ignoreGate = mutationGate(`ignore ${packageName}`, canAdminister, transaction);
+  const ignoreGate = mutationGate(_("ignore {name}", { name: packageName }), canAdminister, transaction);
 
   const sourceToggle = (
-    <ToggleGroup aria-label="Version source" className="pf-v6-u-mb-md">
+    <ToggleGroup aria-label={_("Version source")} className="pf-v6-u-mb-md">
       <ToggleGroupItem
-        text="Cache"
+        text={_("Cache")}
         isSelected={source === "cache"}
         onChange={() => handleSourceChange("cache")}
       />
       <ToggleGroupItem
-        text="Archive"
+        text={_("Archive")}
         isSelected={source === "archive"}
         onChange={() => handleSourceChange("archive")}
       />
@@ -560,7 +569,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
       <strong>{packageName}</strong>{" "}
       <Label isCompact variant="outline">{currentVersion}</Label>
       {" -> "}
-      <Label isCompact color={verb === "Downgrade" ? "orange" : "blue"}>{selectedVersion?.version}</Label>
+      <Label isCompact color={isDowngrade ? "orange" : "blue"}>{selectedVersion?.version}</Label>
     </Content>
   );
 
@@ -572,16 +581,18 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             <EmptyState
               headingLevel="h3"
               icon={Spinner}
-              titleText={`Looking for ${packageName} ${preselectLookup.version} in the ${preselectLookup.source === "archive" ? "Arch Linux Archive" : "package cache"}\u2026`}
+              titleText={preselectLookup.source === "archive"
+                ? _("Looking for {name} {version} in the Arch Linux Archive…", { name: packageName, version: preselectLookup.version })
+                : _("Looking for {name} {version} in the package cache…", { name: packageName, version: preselectLookup.version })}
             />
           );
         }
         return (
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading versions">
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading versions")}>
             <EmptyStateBody>
               {source === "archive"
-                ? "Fetching versions from archive.archlinux.org…"
-                : "Scanning package cache…"}
+                ? _("Fetching versions from archive.archlinux.org…")
+                : _("Scanning package cache…")}
             </EmptyStateBody>
           </EmptyState>
         );
@@ -592,12 +603,12 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             {sourceToggle}
             {isNetworkError(null, errorCode) ? (
               <NetworkErrorState
-                resource={source === "archive" ? "archive versions" : "package versions"}
+                resource={source === "archive" ? _("archive versions") : _("package versions")}
                 onRetry={() => loadVersions(source)}
                 headingLevel="h2"
               />
             ) : (
-              <Alert component="h2" variant="danger" isInline title="Could not list versions">
+              <Alert component="h2" variant="danger" isInline title={_("Could not list versions")}>
                 {sanitizeErrorMessage(error)}
               </Alert>
             )}
@@ -618,101 +629,100 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             {sourceToggle}
             {preselectMiss && (
               <Alert component="h2" variant="info" isInline className="pf-v6-u-mb-md" title={preselectMiss.archiveChecked
-                ? `${preselectMiss.version} is not in the cache or the archive`
-                : `${preselectMiss.version} is not in the cache, and the archive could not be reached`}
+                ? _("{version} is not in the cache or the archive", { version: preselectMiss.version })
+                : _("{version} is not in the cache, and the archive could not be reached", { version: preselectMiss.version })}
                 actionLinks={!preselectMiss.archiveChecked && (
                   <AlertActionLink innerRef={retryArchiveRef} onClick={() => retryArchive(preselectMiss.version)}>
-                    Try the archive again
+                    {_("Try the archive again")}
                   </AlertActionLink>
                 )}
               >
-                {versions.length > 0 && "Choose another version below."}
+                {versions.length > 0 && _("Choose another version below.")}
               </Alert>
             )}
             {versions.length === 0 && preselectMiss ? (
-              <EmptyState headingLevel="h2" titleText="No other versions in the cache">
+              <EmptyState headingLevel="h2" titleText={_("No other versions in the cache")}>
                 <EmptyStateBody>
                   {preselectMiss.archiveChecked
-                    ? `The package cache holds no other version of ${packageName}. The archive may have a different one.`
-                    : `The package cache holds no other version of ${packageName}. Try the archive again once it can be reached.`}
+                    ? _("The package cache holds no other version of {name}. The archive may have a different one.", { name: packageName })
+                    : _("The package cache holds no other version of {name}. Try the archive again once it can be reached.", { name: packageName })}
                 </EmptyStateBody>
                 {preselectMiss.archiveChecked && (
                   <EmptyStateFooter>
                     <EmptyStateActions>
                       <Button variant="secondary" onClick={() => handleSourceChange("archive")}>
-                        Show archive versions
+                        {_("Show archive versions")}
                       </Button>
                     </EmptyStateActions>
                   </EmptyStateFooter>
                 )}
               </EmptyState>
             ) : versions.length === 0 ? (
-              <EmptyState headingLevel="h2" titleText="No versions available">
+              <EmptyState headingLevel="h2" titleText={_("No versions available")}>
                 <EmptyStateBody>
                   {source === "archive"
-                    ? `No archived versions of ${packageName} were found for this architecture.`
-                    : `No other versions of ${packageName} were found in the package cache.`}
+                    ? _("No archived versions of {name} were found for this architecture.", { name: packageName })
+                    : _("No other versions of {name} were found in the package cache.", { name: packageName })}
                 </EmptyStateBody>
               </EmptyState>
             ) : (
               <>
             <Content component={ContentVariants.p} className="pf-v6-u-mb-md">
-              Select a version to downgrade <strong>{packageName}</strong> from{" "}
+              {_("Select a version to downgrade")} <strong>{packageName}</strong> {_("from")}{" "}
               <Label isCompact variant="outline">{currentVersion}</Label>
             </Content>
             {source === "archive" && (
               <Content component={ContentVariants.small} className="pf-v6-u-mb-md">
-                Versions are fetched from archive.archlinux.org (sizes are approximate);
-                the package is downloaded and verified before you confirm.
+                {_("Versions are fetched from archive.archlinux.org (sizes are approximate); the package is downloaded and verified before you confirm.")}
               </Content>
             )}
             <SearchInput
-              placeholder="Filter by version"
+              placeholder={_("Filter by version")}
               value={versionFilter}
               onChange={(_event, value) => setVersionFilter(value)}
               onClear={() => setVersionFilter("")}
               className="pf-v6-u-mb-md"
-              aria-label="Filter versions"
+              aria-label={_("Filter versions")}
             />
             {searchingServer ? (
-              <EmptyState headingLevel="h2" icon={Spinner} titleText="Searching the archive">
+              <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Searching the archive")}>
                 <EmptyStateBody>
-                  Looking for <strong>{trimmedFilter}</strong> in the full archive history…
+                  {_("Looking for")} <strong>{trimmedFilter}</strong> {_("in the full archive history…")}
                 </EmptyStateBody>
               </EmptyState>
             ) : serverFailed ? (
               <Alert component="h2"
                 variant="warning"
-                title="Archive search failed"
+                title={_("Archive search failed")}
                 isInline
                 actionLinks={
                   <AlertActionLink onClick={() => setServerResults(null)}>
-                    Retry
+                    {_("Retry")}
                   </AlertActionLink>
                 }
               >
-                Could not reach archive.archlinux.org. Check your connection.
+                {_("Could not reach archive.archlinux.org. Check your connection.")}
               </Alert>
             ) : rows.length === 0 ? (
-              <EmptyState headingLevel="h2" titleText="No matching versions">
+              <EmptyState headingLevel="h2" titleText={_("No matching versions")}>
                 <EmptyStateBody>
-                  No versions match <strong>{versionFilter}</strong>.
+                  {_("No versions match")} <strong>{versionFilter}</strong>.
                 </EmptyStateBody>
               </EmptyState>
             ) : (
             <>
             {escalate && serverResolved && (
               <Content component={ContentVariants.small} className="pf-v6-u-mb-md">
-                Showing archive search results for <strong>{trimmedFilter}</strong> from the full history.
+                {_("Showing archive search results for")} <strong>{trimmedFilter}</strong> {_("from the full history.")}
               </Content>
             )}
-            <Table aria-label="Available versions" variant="compact">
+            <Table aria-label={_("Available versions")} variant="compact">
               <Thead>
                 <Tr>
-                  <Th sort={getSortParams(0)}>Version</Th>
-                  <Th>Status</Th>
-                  <Th sort={getSortParams(2)}>Size</Th>
-                  <Th>Action</Th>
+                  <Th sort={getSortParams(0)}>{_("Version")}</Th>
+                  <Th>{_("Status")}</Th>
+                  <Th sort={getSortParams(2)}>{_("Size")}</Th>
+                  <Th>{_("Action")}</Th>
                 </Tr>
               </Thead>
               <Tbody>
@@ -721,30 +731,30 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
                   const isNotInstalled = v.installed_version === null;
                   return (
                     <Tr key={v.filename}>
-                      <Td dataLabel="Version">
+                      <Td dataLabel={_("Version")}>
                         <code>{v.version}</code>
                       </Td>
-                      <Td dataLabel="Status">
+                      <Td dataLabel={_("Status")}>
                         {isCurrent ? (
-                          <Label isCompact color="green">installed</Label>
+                          <Label isCompact color="green">{_("installed")}</Label>
                         ) : isNotInstalled ? (
-                          <Label isCompact color="grey">cached</Label>
+                          <Label isCompact color="grey">{_("cached")}</Label>
                         ) : v.is_older ? (
-                          <Label isCompact color="orange">older</Label>
+                          <Label isCompact color="orange">{_("older")}</Label>
                         ) : (
-                          <Label isCompact color="blue">newer</Label>
+                          <Label isCompact color="blue">{_("newer")}</Label>
                         )}
                       </Td>
-                      <Td dataLabel="Size">{v.size > 0 ? formatSize(v.size) : "-"}</Td>
-                      <Td dataLabel="Action">
+                      <Td dataLabel={_("Size")}>{v.size > 0 ? formatSize(v.size) : "-"}</Td>
+                      <Td dataLabel={_("Action")}>
                         {!isCurrent && (
                           <Button
                             variant="secondary"
                             size="sm"
-                            aria-label={`Select ${v.version}`}
+                            aria-label={_("Select {version}", { version: v.version })}
                             onClick={() => startPreview(v)}
                           >
-                            Select
+                            {_("Select")}
                           </Button>
                         )}
                       </Td>
@@ -767,23 +777,23 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             {versionChange}
             {download ? (() => {
               const amount = download.total !== undefined
-                ? `${formatSize(download.downloaded ?? 0)} of ${formatSize(download.total)}`
+                ? _("{downloaded} of {total}", { downloaded: formatSize(download.downloaded ?? 0), total: formatSize(download.total) })
                 : download.downloaded !== undefined ? formatSize(download.downloaded) : undefined;
               return (
                 <Progress
                   className="pf-v6-u-mt-md"
                   value={download.total !== undefined ? Math.round(((download.downloaded ?? 0) / download.total) * 100) : undefined}
-                  title={`Downloading ${download.filename}`}
+                  title={_("Downloading {filename}", { filename: download.filename })}
                   label={amount}
                   valueText={amount}
                   measureLocation={download.total === undefined ? ProgressMeasureLocation.none : ProgressMeasureLocation.outside}
-                  aria-label={`Downloading ${download.filename}`}
+                  aria-label={_("Downloading {filename}", { filename: download.filename })}
                 />
               );
             })() : (
               <Content className="pf-v6-u-mt-md">
-                <Spinner size="md" aria-label="Checking what will change" />
-                {source === "archive" ? " Downloading and checking what will change…" : showPreviewText && " Checking what will change…"}
+                <Spinner size="md" aria-label={_("Checking what will change")} />
+                {source === "archive" ? ` ${_("Downloading and checking what will change…")}` : showPreviewText && ` ${_("Checking what will change…")}`}
               </Content>
             )}
           </>
@@ -799,7 +809,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
                   error={previewError.message}
                   code={previewError.code}
                   details={previewError.details}
-                  title="Could not check what will change"
+                  title={_("Could not check what will change")}
                   beforeNavigate={handleNavigateAway}
                   onRetry={retryPreview}
                 />
@@ -808,37 +818,37 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
                   <PreviewStaleAlert staleAt={staleness.staleAt} className="pf-v6-u-mb-md" />
                   <TransactionPreview
                     preview={preview}
-                    failureTitle={`Cannot ${verb.toLowerCase()} ${packageName}`}
+                    failureTitle={isDowngrade ? _("Cannot downgrade {name}", { name: packageName }) : _("Cannot upgrade {name}", { name: packageName })}
                     onAcknowledgedChange={setAcknowledgement}
                     beforeNavigate={handleNavigateAway}
                   />
                 </>
               )}
             </div>
-            {!previewFailed && preview && (changesOthers || verb === "Downgrade") && (
+            {!previewFailed && preview && (changesOthers || isDowngrade) && (
               <Alert component="h2"
                 variant={changesOthers ? "danger" : "info"}
                 isInline
                 title={changesOthers
-                  ? `This also removes or downgrades packages other than ${packageName}`
-                  : "The next upgrade replaces this version"}
+                  ? _("This also removes or downgrades packages other than {name}", { name: packageName })
+                  : _("The next upgrade replaces this version")}
                 className="pf-v6-u-mt-md"
               >
                 {changesOthers && (
                   <Content component={ContentVariants.p}>
-                    Check them in the list above. They are not put back by upgrading {packageName} again.
+                    {_("Check them in the list above. They are not put back by upgrading {name} again.", { name: packageName })}
                   </Content>
                 )}
-                {verb === "Downgrade" && (
+                {isDowngrade && (
                   <Content component={ContentVariants.ul}>
                     <Content component={ContentVariants.li}>
-                      Changes the {currentVersion} install scripts made, such as migrated configuration or data, stay in place.
+                      {_("Changes the {version} install scripts made, such as migrated configuration or data, stay in place.", { version: currentVersion })}
                     </Content>
                     <Content component={ContentVariants.li}>
-                      A cached {currentVersion} package file is kept, so you can return to it here until the cache is cleaned.
+                      {_("A cached {version} package file is kept, so you can return to it here until the cache is cleaned.", { version: currentVersion })}
                     </Content>
                     <Content component={ContentVariants.li}>
-                      The next upgrade installs the newest version again unless {packageName} is ignored. You can ignore it once the downgrade finishes.
+                      {_("The next upgrade installs the newest version again unless {name} is ignored. You can ignore it once the downgrade finishes.", { name: packageName })}
                     </Content>
                   </Content>
                 )}
@@ -856,10 +866,12 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
                 variant="warning"
                 isInline
                 id={stopQuestionId}
-                title={`Stop ${stopVerb} ${packageName}?`}
+                title={selectedVersion?.is_older
+                  ? _("Stop downgrading {name}?", { name: packageName })
+                  : _("Stop upgrading {name}?", { name: packageName })}
                 className="pf-v6-u-mb-md"
               >
-                The transaction is stopped before packages are committed. Once the commit step starts it cannot be stopped.
+                {_("The transaction is stopped before packages are committed. Once the commit step starts it cannot be stopped.")}
               </Alert>
             )}
             {state === "cancelling" && (
@@ -868,13 +880,15 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             <div className="pf-v6-u-mb-md">
               <Spinner size="md" />{" "}
               {state === "cancelling"
-                ? "Cancelling…"
-                : `${selectedVersion?.is_older ? "Downgrading" : "Upgrading"} ${packageName} to ${selectedVersion?.version}…`}
+                ? _("Cancelling…")
+                : (selectedVersion?.is_older
+                  ? _("Downgrading {name} to {version}…", { name: packageName, version: selectedVersion?.version ?? "" })
+                  : _("Upgrading {name} to {version}…", { name: packageName, version: selectedVersion?.version ?? "" }))}
             </div>
-            {state === "cancelling" && <p>Cancellation requested. Waiting for the operation to finish safely.</p>}
+            {state === "cancelling" && <p>{_("Cancellation requested. Waiting for the operation to finish safely.")}</p>}
             <ExpandableLogViewer
               log={log}
-              placeholder="Starting…"
+              placeholder={_("Starting…")}
               isExpanded={isDetailsExpanded}
               onToggle={setIsDetailsExpanded}
             />
@@ -882,32 +896,33 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
         );
 
       case "success": {
-        const doneWord = selectedVersion?.is_older ? "downgraded" : "upgraded";
         const offerIgnore = downgraded && ignored === false && !(ignoreResult && "ignored" in ignoreResult && ignoreResult.ignored);
         return (
           <>
             <EmptyState
               headingLevel="h2"
               icon={CheckCircleIcon}
-              titleText={finishedAfterCancel ? "The transaction finished before it could be stopped" : "Version change complete"}
+              titleText={finishedAfterCancel ? _("The transaction finished before it could be stopped") : _("Version change complete")}
             >
               <EmptyStateBody>
-                {packageName} has been {doneWord} to {selectedVersion?.version}.
-                {downgraded && ignored !== true && " The next upgrade replaces this version unless it is ignored."}
-                {downgraded && ignored === true && ` ${packageName} is ignored, so upgrades leave this version in place.`}
+                {selectedVersion?.is_older
+                  ? _("{name} has been downgraded to {version}.", { name: packageName, version: selectedVersion?.version ?? "" })
+                  : _("{name} has been upgraded to {version}.", { name: packageName, version: selectedVersion?.version ?? "" })}
+                {downgraded && ignored !== true && ` ${_("The next upgrade replaces this version unless it is ignored.")}`}
+                {downgraded && ignored === true && ` ${_("{name} is ignored, so upgrades leave this version in place.", { name: packageName })}`}
               </EmptyStateBody>
               {offerIgnore && (
                 <EmptyStateFooter>
                   <EmptyStateActions>
                     <GatedButton
                       gate={ignoreGate}
-                      disabledReason={ignoreBusy && `Ignoring ${packageName}…`}
+                      disabledReason={ignoreBusy && _("Ignoring {name}…", { name: packageName })}
                       variant="secondary"
                       icon={<BanIcon />}
                       isLoading={ignoreBusy}
                       onClick={() => changeIgnore(true, false)}
                     >
-                      {`Ignore ${packageName} in upgrades`}
+                      {_("Ignore {name} in upgrades", { name: packageName })}
                     </GatedButton>
                   </EmptyStateActions>
                 </EmptyStateFooter>
@@ -915,7 +930,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             </EmptyState>
             <div aria-live="polite">
               {ignoreResult && "error" in ignoreResult && (
-                <Alert component="h2" variant="danger" isInline title={`Could not change whether ${packageName} is ignored`}>
+                <Alert component="h2" variant="danger" isInline title={_("Could not change whether {name} is ignored", { name: packageName })}>
                   {ignoreResult.error}
                 </Alert>
               )}
@@ -926,7 +941,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
                   title={ignoreNotice(packageName, ignoreResult.ignored)}
                   actionLinks={!ignoreResult.undone && (
                     <AlertActionLink isDisabled={ignoreBusy} onClick={() => changeIgnore(!ignoreResult.ignored, true)}>
-                      Undo
+                      {_("Undo")}
                     </AlertActionLink>
                   )}
                 />
@@ -942,11 +957,11 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
           <>
             {state === "stopped" ? (
               <>
-                <Alert component="h2" variant="custom" isInline title="Stopped" className="pf-v6-u-mb-md">
+                <Alert component="h2" variant="custom" isInline title={_("Stopped")} className="pf-v6-u-mb-md">
                   {sanitizeErrorMessage(error)}
                 </Alert>
                 {staleLock && (
-                  <Alert component="h2" variant="warning" isInline title="Database is locked" className="pf-v6-u-mb-md">
+                  <Alert component="h2" variant="warning" isInline title={_("Database is locked")} className="pf-v6-u-mb-md">
                     <LockErrorBody onRetry={retryPreview} onAutoRetry={() => setStaleLock(false)} onCleared={() => {}} />
                   </Alert>
                 )}
@@ -956,7 +971,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
                 error={sanitizeErrorMessage(error)}
                 code={errorCode}
                 details={errorDetails}
-                title={`${selectedVersion?.is_older ? "Downgrade" : "Upgrade"} failed`}
+                title={selectedVersion?.is_older ? _("Downgrade failed") : _("Upgrade failed")}
                 className="pf-v6-u-mb-md"
                 beforeNavigate={handleNavigateAway}
                 onRetry={retryPreview}
@@ -964,7 +979,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             )}
             <ExpandableLogViewer
               log={log}
-              placeholder="No output"
+              placeholder={_("No output")}
               isExpanded={isDetailsExpanded}
               onToggle={setIsDetailsExpanded}
             />
@@ -981,14 +996,14 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
       case "select":
         return (
           <Button variant="link" onClick={handleClose}>
-            Cancel
+            {_("Cancel")}
           </Button>
         );
 
       case "previewing":
         return (
           <Button variant="link" onClick={backToVersions}>
-            {downloading ? "Cancel download" : "Back"}
+            {downloading ? _("Cancel download") : _("Back")}
           </Button>
         );
 
@@ -997,10 +1012,10 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
           return (
             <>
               <Button variant="primary" onClick={retryPreview}>
-                Check again
+                {_("Check again")}
               </Button>
               <Button variant="link" onClick={backToVersions}>
-                Back
+                {_("Back")}
               </Button>
             </>
           );
@@ -1010,17 +1025,17 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
             <GatedButton
               variant="danger"
               onClick={handleConfirmDowngrade}
-              disabledReason={commitGate.reason ?? (stale ? PREVIEW_STALE_REASON : acknowledgement?.reason)}
+              disabledReason={commitGate.reason ?? (stale ? _(PREVIEW_STALE_REASON) : acknowledgement?.reason)}
             >
               {commitLabel}
             </GatedButton>
             {stale && (
               <Button variant="secondary" onClick={retryPreview}>
-                Refresh preview
+                {_("Refresh preview")}
               </Button>
             )}
             <Button variant="link" onClick={backToVersions}>
-              Back
+              {_("Back")}
             </Button>
           </>
         );
@@ -1029,21 +1044,23 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
         return stopAsked ? (
           <>
             <Button variant="danger" onClick={handleStop} aria-describedby={stopQuestionId}>
-              {`Stop ${stopVerb} ${packageName}`}
+              {selectedVersion?.is_older
+                ? _("Stop downgrading {name}", { name: packageName })
+                : _("Stop upgrading {name}", { name: packageName })}
             </Button>
             <Button variant="link" onClick={handleKeepRunning} ref={keepRunningRef} aria-describedby={stopQuestionId}>
-              Keep running
+              {_("Keep running")}
             </Button>
           </>
         ) : (
           <>
             {runInBackground && (
               <Button variant="secondary" onClick={handleRunInBackground}>
-                Run in background
+                {_("Run in background")}
               </Button>
             )}
             <Button variant="secondary" onClick={handleStopRequest} ref={cancelButtonRef}>
-              Cancel
+              {_("Cancel")}
             </Button>
           </>
         );
@@ -1051,7 +1068,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
       case "cancelling":
         return (
           <Button variant="secondary" isAriaDisabled isLoading ref={cancellingRef}>
-            Cancelling…
+            {_("Cancelling…")}
           </Button>
         );
 
@@ -1059,10 +1076,10 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
         return (
           <>
             <Button variant="primary" onClick={retryPreview} ref={terminalFocusRef}>
-              Try again
+              {_("Try again")}
             </Button>
             <Button variant="link" onClick={handleClose}>
-              Close
+              {_("Close")}
             </Button>
           </>
         );
@@ -1071,7 +1088,7 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
       case "stopped":
         return (
           <Button variant="primary" onClick={handleClose} ref={terminalFocusRef}>
-            Close
+            {_("Close")}
           </Button>
         );
 
@@ -1079,10 +1096,10 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
         return (
           <>
             <Button variant="primary" onClick={() => loadVersions(source)}>
-              Retry
+              {_("Retry")}
             </Button>
             <Button variant="link" onClick={handleClose}>
-              Close
+              {_("Close")}
             </Button>
           </>
         );
@@ -1095,14 +1112,14 @@ export const DowngradeModal: React.FC<DowngradeModalProps> = ({
   return (
     <Modal
       variant={ModalVariant.medium}
-      aria-label={`Downgrade ${packageName}`}
+      aria-label={_("Downgrade {name}", { name: packageName })}
       isOpen={isOpen}
       appendTo={appendTo}
       onClose={dismissable ? handleClose : undefined}
       onEscapePress={dismissable ? undefined : () => {}}
       aria-labelledby={titleId}
     >
-      <ModalHeader title={`${verb} ${packageName}`} labelId={titleId} />
+      <ModalHeader title={isDowngrade ? _("Downgrade {name}", { name: packageName }) : _("Upgrade {name}", { name: packageName })} labelId={titleId} />
       <ModalBody>{renderContent()}</ModalBody>
       <ModalFooter>{renderFooter()}</ModalFooter>
     </Modal>

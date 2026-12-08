@@ -81,7 +81,8 @@ import { NetworkErrorState } from "./NetworkErrorState";
 import { ConfirmModal } from "./ConfirmModal";
 import { GatedButton } from "./GatedButton";
 import { UndoAlert } from "./UndoAlert";
-import { plural, REPO_NAME_RE, sanitizeErrorMessage, sanitizeSearchInput } from "../utils";
+import { REPO_NAME_RE, sanitizeErrorMessage, sanitizeSearchInput } from "../utils";
+import { _ } from "../i18n";
 import { LoadErrorState, RefreshFailedAlert, toLoadFailure, type LoadFailure } from "./LoadErrorState";
 import { ErrorDetails } from "./ErrorDetails";
 import { RowSelectCell } from "./RowSelectCell";
@@ -201,7 +202,7 @@ const StoreCommand: React.FC<{ username?: string }> = ({ username }) => {
           <ClipboardCopyButton
             id={`${id}-copy`}
             textId={`${id}-code`}
-            aria-label="Copy the store command"
+            aria-label={_("Copy the store command")}
             onClick={() => {
               window.navigator.clipboard?.writeText(command).then(() => setCopied(true), () => setCopied(false));
             }}
@@ -209,7 +210,7 @@ const StoreCommand: React.FC<{ username?: string }> = ({ username }) => {
             variant="plain"
             onTooltipHidden={() => setCopied(false)}
           >
-            {copied ? "Copied" : "Copy the store command"}
+            {copied ? _("Copied") : _("Copy the store command")}
           </ClipboardCopyButton>
         </CodeBlockAction>
       }
@@ -242,18 +243,18 @@ const CredentialsUnavailable: React.FC<{
         <EmptyState
           headingLevel="h3"
           icon={ExclamationTriangleIcon}
-          titleText={text.title}
+          titleText={_(text.title)}
           status={status}
         >
           <EmptyStateBody>
-            {text.body ?? message}
+            {text.body ? _(text.body) : message}
             {text.showStore && <StoreCommand username={username} />}
           </EmptyStateBody>
           {onRetry && (
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={retry} isLoading={retrying} isDisabled={retrying}>
-                  Try again
+                  {_("Try again")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -264,18 +265,18 @@ const CredentialsUnavailable: React.FC<{
   );
 };
 
-const SIGNOFF_STATUS_HELP = (
+const renderSignoffStatusHelp = () => (
   <Content>
     <Content component={ContentVariants.p}>
-      Signoffs are part of Arch&apos;s package testing pipeline. Package maintainers install and test packages from [testing] repositories, then sign them off.
+      {_("Signoffs are part of Arch's package testing pipeline. Package maintainers install and test packages from [testing] repositories, then sign them off.")}
     </Content>
     <Content component={ContentVariants.dl}>
-      <Content component={ContentVariants.dt}>Pending</Content>
-      <Content component={ContentVariants.dd}>Waiting for package maintainers to test and sign off.</Content>
-      <Content component={ContentVariants.dt}>Approved</Content>
-      <Content component={ContentVariants.dd}>Has enough signoffs to move to stable repositories.</Content>
-      <Content component={ContentVariants.dt}>Known bad</Content>
-      <Content component={ContentVariants.dd}>Flagged as broken by a package maintainer. Do not sign off.</Content>
+      <Content component={ContentVariants.dt}>{_("Pending")}</Content>
+      <Content component={ContentVariants.dd}>{_("Waiting for package maintainers to test and sign off.")}</Content>
+      <Content component={ContentVariants.dt}>{_("Approved")}</Content>
+      <Content component={ContentVariants.dd}>{_("Has enough signoffs to move to stable repositories.")}</Content>
+      <Content component={ContentVariants.dt}>{_("Known bad")}</Content>
+      <Content component={ContentVariants.dd}>{_("Flagged as broken by a package maintainer. Do not sign off.")}</Content>
     </Content>
   </Content>
 );
@@ -343,8 +344,12 @@ const BulkResultAlert: React.FC<{
   if (result) {
     const incomplete = result.failed.length > 0 || result.notSent.length > 0;
     const title = incomplete
-      ? `Signed off ${result.succeeded.length} of ${plural(result.total, "package")}`
-      : `Signed off ${plural(result.succeeded.length, "package")}`;
+      ? (result.total === 1
+        ? _("Signed off {succeeded} of 1 package", { succeeded: result.succeeded.length })
+        : _("Signed off {succeeded} of {total} packages", { succeeded: result.succeeded.length, total: result.total }))
+      : (result.succeeded.length === 1
+        ? _("Signed off 1 package")
+        : _("Signed off {count} packages", { count: result.succeeded.length }));
     alert = (
       <Alert
         variant={result.failed.length > 0 ? "danger" : incomplete ? "warning" : "success"}
@@ -354,20 +359,22 @@ const BulkResultAlert: React.FC<{
         actionClose={<AlertActionCloseButton title={title} onClose={onClose} />}
         actionLinks={incomplete && retryCount > 0 ? (
           <AlertActionLink onClick={onRetry} isAriaDisabled={retryDisabled}>
-            Try again for {plural(retryCount, "package")}
+            {retryCount === 1
+              ? _("Try again for 1 package")
+              : _("Try again for {count} packages", { count: retryCount })}
           </AlertActionLink>
         ) : undefined}
       >
         {result.failed.length > 0 && (
           <>
-            Failed, still selected:
+            {_("Failed, still selected:")}
             <ul>
               {result.failed.map((f) => <li key={f.name}>{f.name}: {f.message}<ErrorDetails details={f.details} /></li>)}
             </ul>
           </>
         )}
-        {result.notSent.length > 0 && <div>Stopped before: {result.notSent.join(", ")}</div>}
-        {result.succeeded.length > 0 && <div>Signed off: {result.succeeded.join(", ")}</div>}
+        {result.notSent.length > 0 && <div>{_("Stopped before: {packages}", { packages: result.notSent.join(", ") })}</div>}
+        {result.succeeded.length > 0 && <div>{_("Signed off: {packages}", { packages: result.succeeded.join(", ") })}</div>}
       </Alert>
     );
   }
@@ -566,7 +573,9 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
     setActionFailure(null);
     setUndo(null);
     setBulkResult(null);
-    const failTitle = kind === "signoff" ? `Sign off failed for ${group.pkgbase}` : `Revoke failed for ${group.pkgbase}`;
+    const failTitle = kind === "signoff"
+      ? _("Sign off failed for {pkgbase}", { pkgbase: group.pkgbase })
+      : _("Revoke failed for {pkgbase}", { pkgbase: group.pkgbase });
     const retry = () => { runAction(group, kind); };
     let credentialsRejected = false;
     try {
@@ -576,20 +585,20 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
         const patched = patchSignoffGroup(group, kind, username, "");
         const inverse: SignoffKind = kind === "signoff" ? "revoke" : "signoff";
         let title = kind === "signoff"
-          ? `Signed off ${group.pkgbase} ${group.version}`
-          : `Signoff for ${group.pkgbase} revoked`;
-        if (patched.approved && !group.approved) title += `; ${group.pkgbase} is now approved`;
-        if (!patched.approved && group.approved) title += `; ${group.pkgbase} is no longer approved`;
+          ? _("Signed off {pkgbase} {version}", { pkgbase: group.pkgbase, version: group.version })
+          : _("Signoff for {pkgbase} revoked", { pkgbase: group.pkgbase });
+        if (patched.approved && !group.approved) title += _("; {pkgbase} is now approved", { pkgbase: group.pkgbase });
+        if (!patched.approved && group.approved) title += _("; {pkgbase} is no longer approved", { pkgbase: group.pkgbase });
         patchData(new Set([key]), kind);
         markResults([[key, kind === "signoff" ? "signed" : "revoked"]]);
         setUndo({
           title,
-          undoLabel: kind === "signoff" ? "Revoke" : "Sign off again",
+          undoLabel: kind === "signoff" ? _("Revoke") : _("Sign off again"),
           onUndo: () => { runAction(patched, inverse); },
         });
       } else {
         markResults([[key, "failed"]]);
-        setActionFailure({ title: failTitle, message: result.error || REFUSED, retry });
+        setActionFailure({ title: failTitle, message: result.error || _(REFUSED), retry });
       }
     } catch (err) {
       if (errorCodeOf(err) === "permission_denied") {
@@ -727,9 +736,9 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
 
   const flaggedRows = (): FlaggedRow[] => selectedGroups.flatMap((g) => {
     const key = signoffKey(g);
-    if (g.version_match === "not_installed") return [{ key, name: g.pkgbase, reason: "not installed here" }];
+    if (g.version_match === "not_installed") return [{ key, name: g.pkgbase, reason: _("not installed here") }];
     if (g.version_match === "mismatch") {
-      return [{ key, name: g.pkgbase, reason: `installed ${g.local_version}, signoff is for ${g.version}` }];
+      return [{ key, name: g.pkgbase, reason: _("installed {localVersion}, signoff is for {version}", { localVersion: g.local_version ?? "", version: g.version }) }];
     }
     return [];
   });
@@ -772,7 +781,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
             patchData(new Set([key]), "signoff");
             markResults([[key, "signed"]]);
           } else {
-            failed.push({ name: group.pkgbase, message: result?.error || "No successful signoff result received" });
+            failed.push({ name: group.pkgbase, message: result?.error || _("No successful signoff result received") });
             markResults([[key, "failed"]]);
             keep.add(key);
           }
@@ -820,13 +829,13 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
     if (group.version_match === "mismatch") {
       return <Label color="orange" icon={<ExclamationTriangleIcon />} isCompact>{group.local_version}</Label>;
     }
-    return <Label color="grey" isCompact>not installed</Label>;
+    return <Label color="grey" isCompact>{_("not installed")}</Label>;
   };
 
   const renderStatus = (group: SignoffGroupWithLocal) => {
-    if (group.known_bad) return <Label color="red" isCompact>Known bad</Label>;
-    if (group.approved) return <Label color="green" isCompact>Approved</Label>;
-    return <Label color="blue" isCompact>Pending</Label>;
+    if (group.known_bad) return <Label color="red" isCompact>{_("Known bad")}</Label>;
+    if (group.approved) return <Label color="green" isCompact>{_("Approved")}</Label>;
+    return <Label color="blue" isCompact>{_("Pending")}</Label>;
   };
 
   const isDefaultView = sameSet(filters, DEFAULT_FILTERS) && !search && repoFilter === "all";
@@ -864,7 +873,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
       <CredentialsUnavailable
         text={UNAVAILABLE_TEXT[reason]}
         status={reason === "failed" ? "danger" : "warning"}
-        message={unavailable?.message ?? "ArchWeb credentials are not available."}
+        message={unavailable?.message ?? _("ArchWeb credentials are not available.")}
         onRetry={onRetryCredentials}
       />
     );
@@ -886,7 +895,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
     return (
       <Card>
         <CardBody>
-          <NetworkErrorState resource="the signoff list" onRetry={reload} />
+          <NetworkErrorState resource={_("the signoff list")} onRetry={reload} />
         </CardBody>
       </Card>
     );
@@ -896,7 +905,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
     return (
       <Card>
         <CardBody>
-          <LoadErrorState what="signoffs" error={loadError.message} details={loadError.details} onRetry={reload} />
+          <LoadErrorState what={_("signoffs")} error={loadError.message} details={loadError.details} onRetry={reload} />
         </CardBody>
       </Card>
     );
@@ -904,9 +913,9 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
 
   const bulkTotal = bulkProgress?.total ?? 0;
   const bulkCurrent = bulkProgress ? Math.min(bulkProgress.done + 1, bulkTotal) : 0;
-  const busyReason = busy ? "Wait for the current signoff request to finish"
-    : settling.size > 0 ? "Wait for the signoff list to reload" : null;
-  const blockReason = rejected ? REJECTED_TEXT.title : busyReason;
+  const busyReason = busy ? _("Wait for the current signoff request to finish")
+    : settling.size > 0 ? _("Wait for the signoff list to reload") : null;
+  const blockReason = rejected ? _(REJECTED_TEXT.title) : busyReason;
 
   return (
     <>
@@ -915,13 +924,13 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
           <Alert
             variant="danger"
             isInline
-            title={REJECTED_TEXT.title}
+            title={_(REJECTED_TEXT.title)}
             className="pf-v6-u-mb-md"
             actionLinks={
-              <AlertActionLink onClick={retryCredentials} isAriaDisabled={retryingCredentials}>Try again</AlertActionLink>
+              <AlertActionLink onClick={retryCredentials} isAriaDisabled={retryingCredentials}>{_("Try again")}</AlertActionLink>
             }
           >
-            {REJECTED_TEXT.body} The list below is from the last successful load.
+            {_(REJECTED_TEXT.body)} {_("The list below is from the last successful load.")}
             <StoreCommand username={username} />
           </Alert>
         )}
@@ -933,7 +942,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
             className="pf-v6-u-mb-md"
             actionClose={<AlertActionCloseButton title={actionFailure.title} onClose={() => setActionFailure(null)} />}
             actionLinks={
-              <AlertActionLink onClick={actionFailure.retry} isAriaDisabled={busy || settling.size > 0 || rejected}>Try again</AlertActionLink>
+              <AlertActionLink onClick={actionFailure.retry} isAriaDisabled={busy || settling.size > 0 || rejected}>{_("Try again")}</AlertActionLink>
             }
           >
             {actionFailure.message}
@@ -943,7 +952,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
       </AlertGroup>
       {loadError && (
         <RefreshFailedAlert
-          what="signoffs"
+          what={_("signoffs")}
           error={loadError.message}
           details={loadError.details}
           onRetry={reload}
@@ -954,7 +963,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
         title={undo?.title ?? null}
         onUndo={undo?.onUndo}
         undoLabel={undo?.undoLabel}
-        disabledReason={blockReason ?? (settling.size > 0 ? "Wait for the signoff list to reload" : null)}
+        disabledReason={blockReason ?? (settling.size > 0 ? _("Wait for the signoff list to reload") : null)}
         onClose={() => setUndo(null)}
       />
       <BulkResultAlert
@@ -971,37 +980,37 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
           <ToolbarItem>
             <SearchInput
               ref={searchInputRef}
-              placeholder="Filter packages…"
+              placeholder={_("Filter packages…")}
               value={search}
               onChange={(_event, value) => { setSearch(value); setRowResults(new Map()); resetPage(); }}
               onClear={() => { setSearch(""); setRowResults(new Map()); resetPage(); }}
             />
           </ToolbarItem>
           <ToolbarItem>
-            <ToggleGroup aria-label="Signoff filter">
+            <ToggleGroup aria-label={_("Signoff filter")}>
               <ToggleGroupItem
-                text={<>Installed <Badge isRead>{filterCounts.installed}</Badge></>}
+                text={<>{_("Installed")} <Badge isRead>{filterCounts.installed}</Badge></>}
                 isSelected={filters.has("installed")}
                 onChange={() => toggleFilter("installed")}
               />
               <ToggleGroupItem
-                text={<>Pending <Badge isRead>{filterCounts.pending}</Badge></>}
+                text={<>{_("Pending")} <Badge isRead>{filterCounts.pending}</Badge></>}
                 isSelected={filters.has("pending")}
                 onChange={() => toggleFilter("pending")}
               />
               <ToggleGroupItem
-                text={<>Not signed by me <Badge isRead>{filterCounts.unsigned}</Badge></>}
+                text={<>{_("Not signed by me")} <Badge isRead>{filterCounts.unsigned}</Badge></>}
                 isSelected={filters.has("unsigned")}
                 onChange={() => toggleFilter("unsigned")}
               />
               <ToggleGroupItem
-                text={<>Signed by me <Badge isRead>{filterCounts.signed}</Badge></>}
+                text={<>{_("Signed by me")} <Badge isRead>{filterCounts.signed}</Badge></>}
                 isSelected={filters.has("signed")}
                 onChange={() => toggleFilter("signed")}
               />
               {filterCounts.bad > 0 && (
                 <ToggleGroupItem
-                  text={<>Known bad <Badge isRead>{filterCounts.bad}</Badge></>}
+                  text={<>{_("Known bad")} <Badge isRead>{filterCounts.bad}</Badge></>}
                   isSelected={filters.has("bad")}
                   onChange={() => toggleFilter("bad")}
                 />
@@ -1010,7 +1019,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
           </ToolbarItem>
           <ToolbarItem>
             <Select
-              aria-label="Filter by repository"
+              aria-label={_("Filter by repository")}
               isOpen={repoSelectOpen}
               selected={repoFilter}
               onSelect={(_event, value) => {
@@ -1025,14 +1034,14 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
                   ref={toggleRef}
                   onClick={() => setRepoSelectOpen(!repoSelectOpen)}
                   isExpanded={repoSelectOpen}
-                  aria-label="Filter by repository"
+                  aria-label={_("Filter by repository")}
                 >
-                  {repoFilter === "all" ? "All repositories" : repoFilter}
+                  {repoFilter === "all" ? _("All repositories") : repoFilter}
                 </MenuToggle>
               )}
             >
               <SelectList>
-                <SelectOption value="all">All repositories</SelectOption>
+                <SelectOption value="all">{_("All repositories")}</SelectOption>
                 {repositories.map((repo) => (
                   <SelectOption key={repo} value={repo}>{repo}</SelectOption>
                 ))}
@@ -1047,7 +1056,7 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
               isLoading={loading}
               icon={<SyncAltIcon />}
             >
-              Refresh
+              {_("Refresh")}
             </Button>
           </ToolbarItem>
           {selectedCount > 0 && (
@@ -1058,23 +1067,25 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
                 isLoading={bulkProgress !== null}
                 disabledReason={blockReason}
               >
-                Sign off {plural(selectedCount, "package")}
+                {selectedCount === 1
+                  ? _("Sign off 1 package")
+                  : _("Sign off {count} packages", { count: selectedCount })}
               </GatedButton>
             </ToolbarItem>
           )}
           {(notShownCount > 0 || (isPageSelected && !areAllFilteredSelected)) && (
             <ToolbarItem alignSelf="center">
               {notShownCount > 0 && (
-                <span className="pf-v6-u-mr-sm">{selectedCount} selected, {notShownCount} not shown</span>
+                <span className="pf-v6-u-mr-sm">{_("{selectedCount} selected, {notShownCount} not shown", { selectedCount, notShownCount })}</span>
               )}
               {isPageSelected && !areAllFilteredSelected && (
                 <Button variant="link" isInline onClick={() => addToSelection(selectableGroups)} isAriaDisabled={busy}>
-                  Select all {selectableGroups.length}
+                  {_("Select all {count}", { count: selectableGroups.length })}
                 </Button>
               )}
               {notShownCount > 0 && (
                 <Button variant="link" isInline className="pf-v6-u-ml-sm" onClick={() => setSelected(new Set())} isAriaDisabled={busy}>
-                  Clear selection
+                  {_("Clear selection")}
                 </Button>
               )}
             </ToolbarItem>
@@ -1095,16 +1106,16 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
         <Flex alignItems={{ default: "alignItemsFlexEnd" }} className="pf-v6-u-mb-md">
           <FlexItem grow={{ default: "grow" }}>
             <Progress
-              title={`Signing off ${bulkCurrent} of ${bulkTotal}`}
+              title={_("Signing off {current} of {total}", { current: bulkCurrent, total: bulkTotal })}
               value={bulkTotal > 0 ? (bulkProgress.done / bulkTotal) * 100 : 0}
               measureLocation={ProgressMeasureLocation.none}
-              aria-label="Bulk signoff progress"
-              valueText={`${bulkProgress.done} of ${bulkTotal} signoff requests done`}
+              aria-label={_("Bulk signoff progress")}
+              valueText={_("{done} of {total} signoff requests done", { done: bulkProgress.done, total: bulkTotal })}
             />
           </FlexItem>
           <FlexItem>
             <Button variant="secondary" onClick={stopBulk} isAriaDisabled={bulkStopping}>
-              {bulkStopping ? "Waiting for current batch…" : "Stop after current batch"}
+              {bulkStopping ? _("Waiting for current batch…") : _("Stop after current batch")}
             </Button>
           </FlexItem>
         </Flex>
@@ -1125,30 +1136,30 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
         </Flex>
       ) : filteredGroups.length === 0 ? (
         isDefaultView && filterCounts.all > 0 ? (
-          <EmptyState headingLevel="h3" icon={CheckCircleIcon} titleText="Nothing left to sign off">
+          <EmptyState headingLevel="h3" icon={CheckCircleIcon} titleText={_("Nothing left to sign off")}>
             <EmptyStateBody>
-              Every installed package awaiting signoff has your signoff or enough signoffs already.
+              {_("Every installed package awaiting signoff has your signoff or enough signoffs already.")}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="secondary" onClick={handleClearFilter}>
-                  Show all signoffs
+                  {_("Show all signoffs")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
           </EmptyState>
         ) : (
-          <EmptyState headingLevel="h3" titleText={hasFilters && filterCounts.all > 0 ? "No matching packages" : "No packages awaiting signoff"}>
+          <EmptyState headingLevel="h3" titleText={hasFilters && filterCounts.all > 0 ? _("No matching packages") : _("No packages awaiting signoff")}>
             <EmptyStateBody>
               {hasFilters && filterCounts.all > 0
-                ? "Try a different search term or filter."
-                : "All packages have been signed off or none require signoff."}
+                ? _("Try a different search term or filter.")
+                : _("All packages have been signed off or none require signoff.")}
             </EmptyStateBody>
             {hasFilters && filterCounts.all > 0 && (
               <EmptyStateFooter>
                 <EmptyStateActions>
                   <Button variant="secondary" onClick={handleClearFilter}>
-                    Clear filter
+                    {_("Clear filter")}
                   </Button>
                 </EmptyStateActions>
               </EmptyStateFooter>
@@ -1156,24 +1167,24 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
           </EmptyState>
         )
       ) : (
-        <Table aria-label="Signoff packages" variant="compact">
+        <Table aria-label={_("Signoff packages")} variant="compact">
           <Thead>
             <Tr>
-              <Th screenReaderText="Select">
+              <Th screenReaderText={_("Select")}>
                 <Checkbox
                   id={SELECT_PAGE_ID}
                   isChecked={isPageSelected ? true : isPagePartlySelected ? null : false}
                   onChange={(_event, checked) => checked ? addToSelection(pageSelectable) : deselectPage()}
                   isDisabled={busy || pageSelectable.length === 0}
-                  aria-label="Select all packages on this page"
+                  aria-label={_("Select all packages on this page")}
                 />
               </Th>
-              <Th sort={getSortParams("package")}>Package</Th>
-              <Th sort={getSortParams("version")}>Version</Th>
-              <Th>Local</Th>
-              <Th sort={getSortParams("signoffs")}>Signoffs</Th>
-              <Th sort={getSortParams("status")} info={helpInfo("signoff status", SIGNOFF_STATUS_HELP, "Signoff status")}>Status</Th>
-              <Th>Actions</Th>
+              <Th sort={getSortParams("package")}>{_("Package")}</Th>
+              <Th sort={getSortParams("version")}>{_("Version")}</Th>
+              <Th>{_("Local")}</Th>
+              <Th sort={getSortParams("signoffs")}>{_("Signoffs")}</Th>
+              <Th sort={getSortParams("status")} info={helpInfo(_("signoff status"), renderSignoffStatusHelp(), _("Signoff status"))}>{_("Status")}</Th>
+              <Th>{_("Actions")}</Th>
             </Tr>
           </Thead>
           <Tbody>
@@ -1183,10 +1194,10 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
               const userHasSignoff = isSignedBy(group, username);
               const result = rowResults.get(key);
               const verbReason = rejected
-                ? REJECTED_TEXT.title
+                ? _(REJECTED_TEXT.title)
                 : settling.has(key) && !acting
-                  ? "Waiting for the signoff list to reload"
-                  : busyReason ?? (!userHasSignoff && group.known_bad ? "Marked known bad; do not sign off" : null);
+                  ? _("Waiting for the signoff list to reload")
+                  : busyReason ?? (!userHasSignoff && group.known_bad ? _("Marked known bad; do not sign off") : null);
 
               return (
                 <Tr
@@ -1197,12 +1208,12 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
                   {...detailsRowProps(detailsKey === key)}
                 >
                   <RowSelectCell
-                    label={`Select ${group.pkgbase} ${group.version}`}
+                    label={_("Select {pkgbase} {version}", { pkgbase: group.pkgbase, version: group.version })}
                     isSelected={selected.has(key)}
                     isDisabled={!isSelectable(group) || busy}
                     onSelect={() => toggleSelection(key)}
                   />
-                  <Td dataLabel="Package">
+                  <Td dataLabel={_("Package")}>
                     <Button
                       variant="link"
                       isInline
@@ -1220,15 +1231,15 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
                       <Label isCompact color="grey">{group.arch}</Label>
                     </div>
                   </Td>
-                  <Td dataLabel="Version">
+                  <Td dataLabel={_("Version")}>
                     <Label isCompact variant="outline">{group.version}</Label>
                   </Td>
-                  <Td dataLabel="Local">{renderVersionMatch(group)}</Td>
-                  <Td dataLabel="Signoffs">
+                  <Td dataLabel={_("Local")}>{renderVersionMatch(group)}</Td>
+                  <Td dataLabel={_("Signoffs")}>
                     {activeSignoffs(group)} / {group.required}
                   </Td>
-                  <Td dataLabel="Status">{renderStatus(group)}</Td>
-                  <Td dataLabel="Actions" onClick={(e) => e.stopPropagation()} onKeyDown={stopRowActivation}>
+                  <Td dataLabel={_("Status")}>{renderStatus(group)}</Td>
+                  <Td dataLabel={_("Actions")} onClick={(e) => e.stopPropagation()} onKeyDown={stopRowActivation}>
                     <Flex spaceItems={{ default: "spaceItemsSm" }} flexWrap={{ default: "nowrap" }} alignItems={{ default: "alignItemsCenter" }}>
                       <FlexItem>
                         <GatedButton
@@ -1237,17 +1248,19 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
                           }}
                           variant={userHasSignoff ? "link" : "secondary"}
                           size="sm"
-                          aria-label={userHasSignoff ? `Revoke signoff for ${group.pkgbase}` : `Sign off ${group.pkgbase}`}
+                          aria-label={userHasSignoff
+                            ? _("Revoke signoff for {pkgbase}", { pkgbase: group.pkgbase })
+                            : _("Sign off {pkgbase}", { pkgbase: group.pkgbase })}
                           onClick={() => runAction(group, userHasSignoff ? "revoke" : "signoff", true)}
                           isLoading={acting}
                           disabledReason={verbReason}
                         >
-                          {userHasSignoff ? "Revoke" : "Sign off"}
+                          {userHasSignoff ? _("Revoke") : _("Sign off")}
                         </GatedButton>
                       </FlexItem>
                       {result && (
                         <FlexItem>
-                          <Label isCompact color={ROW_RESULT_LABEL[result].color}>{ROW_RESULT_LABEL[result].text}</Label>
+                          <Label isCompact color={ROW_RESULT_LABEL[result].color}>{_(ROW_RESULT_LABEL[result].text)}</Label>
                         </FlexItem>
                       )}
                     </Flex>
@@ -1274,16 +1287,20 @@ export const SignoffsView: React.FC<SignoffsViewProps> = ({
 
       <ConfirmModal
         isOpen={bulkConfirm !== null}
-        title={`Sign off ${plural(selectedCount, "package")}?`}
+        title={selectedCount === 1
+          ? _("Sign off 1 package?")
+          : _("Sign off {count} packages?", { count: selectedCount })}
         severity="warning"
-        commitLabel={`Sign off ${plural(selectedCount, "package")}`}
+        commitLabel={selectedCount === 1
+          ? _("Sign off 1 package")
+          : _("Sign off {count} packages", { count: selectedCount })}
         onConfirm={() => runBulk(selectedGroups)}
         onClose={() => setBulkConfirm(null)}
       >
         <Content component={ContentVariants.p}>
-          The selection includes packages you did not test at the version under signoff:
+          {_("The selection includes packages you did not test at the version under signoff:")}
         </Content>
-        <Content component={ContentVariants.ul} aria-label="Packages to check">
+        <Content component={ContentVariants.ul} aria-label={_("Packages to check")}>
           {(bulkConfirm ?? []).map((row) => (
             <Content component={ContentVariants.li} key={row.key}>
               <strong>{row.name}</strong>: {row.reason}

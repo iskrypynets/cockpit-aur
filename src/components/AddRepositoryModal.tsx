@@ -28,7 +28,8 @@ import { CheckCircleIcon, ExclamationCircleIcon, TimesIcon } from "@patternfly/r
 import type { KeyringKey, RepoEntry } from "../api";
 import { useAnnounce } from "../contexts/AnnouncerContext";
 import type { MutationGate } from "../hooks/useMutationGate";
-import { plural, REPO_NAME_RE, sanitizeErrorMessage } from "../utils";
+import { _ } from "../i18n";
+import { REPO_NAME_RE, sanitizeErrorMessage } from "../utils";
 import type { AlertHeadingLevel } from "./ErrorAlert";
 import { GatedButton } from "./GatedButton";
 import { KeyFetchFields, LSIGN_CONSEQUENCE, isTrustedKey, keyName, useKeyImport } from "./ImportKeyModal";
@@ -52,10 +53,10 @@ export function directiveValueProblem(type: "Server" | "Include", value: string)
   const v = value.trim();
   if (!v) return null;
   if (type === "Server" && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
-    return "A Server needs a URL, such as https://mirror.example.org/$repo/os/$arch";
+    return _("A Server needs a URL, such as https://mirror.example.org/$repo/os/$arch");
   }
   if (type === "Include" && !v.startsWith("/")) {
-    return "An Include needs an absolute file path, such as /etc/pacman.d/mirrorlist";
+    return _("An Include needs an absolute file path, such as /etc/pacman.d/mirrorlist");
   }
   return null;
 }
@@ -75,10 +76,10 @@ export const RESERVED_REPO_NAMES = new Set(["options", "local"]);
 
 export function repoNameProblem(name: string, existing: string[]): string | null {
   if (!name) return null;
-  if (name.length > 256) return "A repository name has at most 256 characters";
-  if (!REPO_NAME_RE.test(name)) return "Use letters, digits, hyphens, underscores and periods only";
-  if (RESERVED_REPO_NAMES.has(name)) return `[${name}] is reserved by pacman`;
-  if (existing.includes(name)) return `[${name}] is already in pacman.conf`;
+  if (name.length > 256) return _("A repository name has at most 256 characters");
+  if (!REPO_NAME_RE.test(name)) return _("Use letters, digits, hyphens, underscores and periods only");
+  if (RESERVED_REPO_NAMES.has(name)) return _("[{name}] is reserved by pacman", { name });
+  if (existing.includes(name)) return _("[{name}] is already in pacman.conf", { name });
   return null;
 }
 
@@ -95,15 +96,14 @@ interface InsecureSigLevelAckProps {
 }
 
 export const InsecureSigLevelAck: React.FC<InsecureSigLevelAckProps> = ({ id, sigLevel, section, checked, onChange, note, headingLevel = "h4" }) => (
-  <Alert component={headingLevel} variant="warning" isInline title="Disable signature verification?">
+  <Alert component={headingLevel} variant="warning" isInline title={_("Disable signature verification?")}>
     <p>
-      SigLevel = {sigLevel} lets pacman install packages from {section} without a
-      verified, trusted signature.{note && ` ${note}`}
+      {_("SigLevel = {sigLevel} lets pacman install packages from {section} without a verified, trusted signature.", { sigLevel, section })}{note && ` ${note}`}
     </p>
     <Checkbox
       id={id}
       className="pf-v6-u-mt-sm"
-      label={`Use ${sigLevel} for ${section} anyway`}
+      label={_("Use {sigLevel} for {section} anyway", { sigLevel, section })}
       isChecked={checked}
       onChange={(_event, value) => onChange(value)}
     />
@@ -115,9 +115,11 @@ export const AlsoSavedChanges: React.FC<{ changes: string[] }> = ({ changes }) =
   return (
     <div>
       <Content component={ContentVariants.p}>
-        This also saves your {plural(changes.length, "other change")}:
+        {changes.length === 1
+          ? _("This also saves your {count} other change:", { count: changes.length })
+          : _("This also saves your {count} other changes:", { count: changes.length })}
       </Content>
-      <List aria-label="Other changes saved with this">
+      <List aria-label={_("Other changes saved with this")}>
         {changes.map((change) => <ListItem key={change}>{change}</ListItem>)}
       </List>
     </div>
@@ -134,7 +136,7 @@ const StepItem: React.FC<{ state: StepState; children: React.ReactNode }> = ({ s
     {state === "failed" && <ExclamationCircleIcon color="var(--pf-t--global--icon--color--status--danger--default)" />}
     {" "}{children}
     <span className="pf-v6-screen-reader">
-      {state === "done" ? ", done" : state === "running" ? ", in progress" : state === "failed" ? ", failed" : ", not started"}
+      {state === "done" ? _(", done") : state === "running" ? _(", in progress") : state === "failed" ? _(", failed") : _(", not started")}
     </span>
   </Content>
 );
@@ -182,7 +184,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
   const announce = useAnnounce();
   const { key, signing, signError, fetching } = importer;
   const pendingCount = pendingChanges.length;
-  const closeBlocked = fetching ? "Fetching cannot be interrupted" : signing ? "Signing cannot be interrupted" : null;
+  const closeBlocked = fetching ? _("Fetching cannot be interrupted") : signing ? _("Signing cannot be interrupted") : null;
 
   useEffect(() => {
     if (sourceSettled) return;
@@ -206,23 +208,30 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
   };
 
   const blockedReason = !trimmedName
-    ? "Enter a repository name"
+    ? _("Enter a repository name")
     : nameProblem
-      ?? (!source.trim() ? `Enter the ${sourceType === "Server" ? "Server URL" : "Include path"}` : null)
+      ?? (!source.trim() ? (sourceType === "Server" ? _("Enter the Server URL") : _("Enter the Include path")) : null)
       ?? sourceProblem
-      ?? (insecure && !insecureAck ? `Confirm SigLevel = ${sigLevel} first` : null)
-      ?? (keyPending ? "Fetch the signing key first, or clear the fingerprint" : null)
+      ?? (insecure && !insecureAck ? _("Confirm SigLevel = {sigLevel} first", { sigLevel }) : null)
+      ?? (keyPending ? _("Fetch the signing key first, or clear the fingerprint") : null)
       ?? pendingBlockedReason ?? null;
 
   const section = `[${trimmedName || "repository"}]`;
-  const others = pendingCount > 0 ? ` and save ${plural(pendingCount, "other change")}` : "";
   const commitLabel = needsSign
-    ? `Sign key${pendingCount > 0 ? "," : " and"} add ${section}${others}`
-    : pendingCount > 0 ? `Add ${section}${others}` : `Add ${section} to pacman.conf`;
+    ? (pendingCount === 0
+      ? _("Sign key and add {section}", { section })
+      : pendingCount === 1
+        ? _("Sign key, add {section} and save {count} other change", { section, count: pendingCount })
+        : _("Sign key, add {section} and save {count} other changes", { section, count: pendingCount }))
+    : (pendingCount === 0
+      ? _("Add {section} to pacman.conf", { section })
+      : pendingCount === 1
+        ? _("Add {section} and save {count} other change", { section, count: pendingCount })
+        : _("Add {section} and save {count} other changes", { section, count: pendingCount }));
 
-  const trustText = `${needsSign
-    ? `${LSIGN_CONSEQUENCE} Undo removes ${section}; the key stays signed.`
-    : "Add only repositories whose maintainers you trust. The previous pacman.conf is kept as a backup, and Undo restores it."} Nothing from ${section} can be found or installed until the next system upgrade downloads its package list.`;
+  const trustText = needsSign
+    ? _("{consequence} Undo removes {section}; the key stays signed. Nothing from {section} can be found or installed until the next system upgrade downloads its package list.", { consequence: _(LSIGN_CONSEQUENCE), section })
+    : _("Add only repositories whose maintainers you trust. The previous pacman.conf is kept as a backup, and Undo restores it. Nothing from {section} can be found or installed until the next system upgrade downloads its package list.", { section });
 
   const signState: StepState = signing ? "running" : importer.signed ? "done" : signError ? "failed" : "pending";
 
@@ -249,12 +258,12 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
     >
       {/* Stands in for Modal's own close button, which cannot be aria-disabled. */}
       <div className="pf-v6-c-modal-box__close">
-        <GatedButton variant="plain" aria-label="Close" icon={<TimesIcon />} disabledReason={closeBlocked} onClick={close} />
+        <GatedButton variant="plain" aria-label={_("Close")} icon={<TimesIcon />} disabledReason={closeBlocked} onClick={close} />
       </div>
-      <ModalHeader title="Add repository" labelId={titleId} />
+      <ModalHeader title={_("Add repository")} labelId={titleId} />
       <ModalBody>
         <Form onSubmit={(event) => event.preventDefault()}>
-          <FormGroup label="Name" isRequired fieldId={nameId}>
+          <FormGroup label={_("Name")} isRequired fieldId={nameId}>
             <TextInput
               id={nameId}
               value={name}
@@ -269,16 +278,16 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
             <FormHelperText>
               <HelperText id={nameHelpId}>
                 <HelperTextItem variant={nameProblem ? "error" : "default"}>
-                  {nameProblem ?? "The section name the repository's packages and database use."}
+                  {nameProblem ?? _("The section name the repository's packages and database use.")}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          <FormGroup label="Source" isRequired role="radiogroup" fieldId={sourceId} isInline>
+          <FormGroup label={_("Source")} isRequired role="radiogroup" fieldId={sourceId} isInline>
             <Radio
               id={`${sourceId}-server`}
               name={`${sourceId}-type`}
-              label="Server URL"
+              label={_("Server URL")}
               isChecked={sourceType === "Server"}
               onChange={() => setSourceType("Server")}
               isDisabled={signing}
@@ -286,7 +295,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
             <Radio
               id={`${sourceId}-include`}
               name={`${sourceId}-type`}
-              label="Include file"
+              label={_("Include file")}
               isChecked={sourceType === "Include"}
               onChange={() => setSourceType("Include")}
               isDisabled={signing}
@@ -311,8 +320,8 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
               <HelperText id={sourceHelpId}>
                 <HelperTextItem variant={shownSourceProblem ? "error" : "default"}>
                   {shownSourceProblem ?? (sourceType === "Server"
-                    ? "pacman replaces $repo and $arch in the URL."
-                    : "A mirrorlist file of Server lines, usually installed by the repository's mirrorlist package.")}
+                    ? _("pacman replaces $repo and $arch in the URL.")
+                    : _("A mirrorlist file of Server lines, usually installed by the repository's mirrorlist package."))}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -331,7 +340,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
                 <FormSelectOption
                   key={opt.value}
                   value={opt.value}
-                  label={opt.value === "" ? "Default (the SigLevel in [options])" : opt.label}
+                  label={opt.value === "" ? _("Default (the SigLevel in [options])") : opt.label}
                 />
               ))}
             </FormSelect>
@@ -346,45 +355,46 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
               onChange={setInsecureAck}
             />
           )}
-          <KeyFetchFields importer={importer} label="Signing key fingerprint (optional)" gate={keyGate} disabled={signing} />
+          <KeyFetchFields importer={importer} label={_("Signing key fingerprint (optional)")} gate={keyGate} disabled={signing} />
           {key && isTrustedKey(key) && (
             <HelperText>
-              <HelperTextItem variant="success">{keyName(key)} is already trusted; nothing needs to be signed.</HelperTextItem>
+              <HelperTextItem variant="success">{_("{name} is already trusted; nothing needs to be signed.", { name: keyName(key) })}</HelperTextItem>
             </HelperText>
           )}
           {needsSign && (
             <Content component={ContentVariants.p}>
-              Compare this fingerprint with the one {section} publishes before signing. The user ID
-              comes from the keyserver and proves nothing about who holds the key.
+              {_("Compare this fingerprint with the one {section} publishes before signing. The user ID comes from the keyserver and proves nothing about who holds the key.", { section })}
             </Content>
           )}
           <div>
             <Content component={ContentVariants.p}>
-              Written to /etc/pacman.conf {insertAfter ? `after [${insertAfter}]` : "at the end"}:
+              {insertAfter
+                ? _("Written to /etc/pacman.conf after [{name}]:", { name: insertAfter })
+                : _("Written to /etc/pacman.conf at the end:")}
             </Content>
             <CodeBlock>
               <CodeBlockCode>{repoSectionText({ ...entry, name: trimmedName || "repository" })}</CodeBlockCode>
             </CodeBlock>
           </div>
           {insecure ? (
-            <Alert component="h2" variant="danger" isInline isPlain title="Packages from this repository will be trusted for installs and upgrades">
+            <Alert component="h2" variant="danger" isInline isPlain title={_("Packages from this repository will be trusted for installs and upgrades")}>
               {trustText}
             </Alert>
           ) : (
             <Content component={ContentVariants.p}>
-              Packages from this repository will be trusted for installs and upgrades. {trustText}
+              {_("Packages from this repository will be trusted for installs and upgrades.")} {trustText}
             </Content>
           )}
           <AlsoSavedChanges changes={pendingChanges} />
           {needsSign && (signing || importer.signed || signError) && (
-            <Content component={ContentVariants.ul} isPlainList aria-label="Steps">
-              <StepItem state="done">Fetch key for {keyName(key)}</StepItem>
-              <StepItem state={signState}>Sign key locally</StepItem>
-              <StepItem state="pending">Add {section} to pacman.conf</StepItem>
+            <Content component={ContentVariants.ul} isPlainList aria-label={_("Steps")}>
+              <StepItem state="done">{_("Fetch key for {name}", { name: keyName(key) })}</StepItem>
+              <StepItem state={signState}>{_("Sign key locally")}</StepItem>
+              <StepItem state="pending">{_("Add {section} to pacman.conf", { section })}</StepItem>
             </Content>
           )}
           {signError && (
-            <Alert component="h2" variant="danger" isInline isPlain title="Key not signed; the repository was not added">
+            <Alert component="h2" variant="danger" isInline isPlain title={_("Key not signed; the repository was not added")}>
               {sanitizeErrorMessage(signError)}
               <ErrorDetails details={importer.signErrorDetails} />
             </Alert>
@@ -401,7 +411,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
         >
           {commitLabel}
         </GatedButton>
-        <GatedButton variant="link" disabledReason={closeBlocked} onClick={close}>Cancel</GatedButton>
+        <GatedButton variant="link" disabledReason={closeBlocked} onClick={close}>{_("Cancel")}</GatedButton>
       </ModalFooter>
     </Modal>
   );

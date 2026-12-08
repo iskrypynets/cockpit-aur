@@ -69,7 +69,8 @@ import {
   deleteRepoBackup,
   formatSize,
 } from "../api";
-import { plural, sanitizeErrorMessage } from "../utils";
+import { sanitizeErrorMessage } from "../utils";
+import { _ } from "../i18n";
 import { useRoute } from "../hooks/useRoute";
 import { useAdminPermission } from "../hooks/useAdminPermission";
 import { useMutationGate } from "../hooks/useMutationGate";
@@ -151,36 +152,38 @@ export function describeRepoChanges(before: RepoEntry[], after: RepoEntry[]): st
   for (const repo of next) {
     const old = baseByName.get(repo.name);
     if (!old) {
-      changes.push(`Add [${repo.name}]`);
+      changes.push(_("Add [{name}]", { name: repo.name }));
       continue;
     }
     if (old.enabled !== repo.enabled) {
-      changes.push(`${repo.enabled ? "Enable" : "Disable"} [${repo.name}]`);
+      changes.push(repo.enabled ? _("Enable [{name}]", { name: repo.name }) : _("Disable [{name}]", { name: repo.name }));
     }
     if ((old.sig_level || "") !== (repo.sig_level || "")) {
       changes.push(repo.sig_level
-        ? `Set SigLevel of [${repo.name}] to ${repo.sig_level}`
-        : `Reset SigLevel of [${repo.name}] to the default`);
+        ? _("Set SigLevel of [{name}] to {sigLevel}", { name: repo.name, sigLevel: repo.sig_level })
+        : _("Reset SigLevel of [{name}] to the default", { name: repo.name }));
     }
     const oldDirectives = new Map(old.directives.map((d) => [directiveKey(d), d]));
     const newKeys = new Set(repo.directives.map(directiveKey));
     for (const d of repo.directives) {
       const was = oldDirectives.get(directiveKey(d));
       if (!was) {
-        changes.push(`Add ${directiveKey(d)} to [${repo.name}]`);
+        changes.push(_("Add {directive} to [{name}]", { directive: directiveKey(d), name: repo.name }));
       } else if (was.enabled !== d.enabled) {
-        changes.push(`${d.enabled ? "Enable" : "Disable"} ${directiveKey(d)} in [${repo.name}]`);
+        changes.push(d.enabled
+          ? _("Enable {directive} in [{name}]", { directive: directiveKey(d), name: repo.name })
+          : _("Disable {directive} in [{name}]", { directive: directiveKey(d), name: repo.name }));
       }
     }
     for (const d of old.directives) {
       if (!newKeys.has(directiveKey(d))) {
-        changes.push(`Remove ${directiveKey(d)} from [${repo.name}]`);
+        changes.push(_("Remove {directive} from [{name}]", { directive: directiveKey(d), name: repo.name }));
       }
     }
   }
 
   for (const repo of base) {
-    if (!nextNames.has(repo.name)) changes.push(`Remove [${repo.name}]`);
+    if (!nextNames.has(repo.name)) changes.push(_("Remove [{name}]", { name: repo.name }));
   }
 
   const order = next.filter((r) => baseByName.has(r.name));
@@ -190,8 +193,8 @@ export function describeRepoChanges(before: RepoEntry[], after: RepoEntry[]): st
     if (stable.has(i)) return;
     const below = order[i + 1];
     changes.push(below
-      ? `Move [${repo.name}] above [${below.name}]`
-      : `Move [${repo.name}] below [${order[i - 1]?.name}]`);
+      ? _("Move [{name}] above [{other}]", { name: repo.name, other: below.name })
+      : _("Move [{name}] below [{other}]", { name: repo.name, other: order[i - 1]?.name ?? "" }));
   });
 
   return changes;
@@ -211,16 +214,16 @@ export const repoModel: EntryModel<RepoEntry> = {
     && sameDirectives(a.directives, b.directives),
   merge(base, draft, fresh) {
     const name = `[${fresh.name}]`;
-    const conflict = (change: string) => `${change}: it changed outside this page`;
+    const conflict = (change: string) => _("{change}: it changed outside this page", { change });
     const skipped: string[] = [];
 
     const enabled = mergeField(base.enabled, draft.enabled, fresh.enabled);
-    if (enabled.conflict) skipped.push(conflict(`${draft.enabled ? "Enable" : "Disable"} ${name}`));
+    if (enabled.conflict) skipped.push(conflict(draft.enabled ? _("Enable {name}", { name }) : _("Disable {name}", { name })));
     const sig = mergeField(base.sig_level || "", draft.sig_level || "", fresh.sig_level || "");
     if (sig.conflict) {
       skipped.push(conflict(draft.sig_level
-        ? `Set SigLevel of ${name} to ${draft.sig_level}`
-        : `Reset SigLevel of ${name} to the default`));
+        ? _("Set SigLevel of {name} to {sigLevel}", { name, sigLevel: draft.sig_level })
+        : _("Reset SigLevel of {name} to the default", { name })));
     }
 
     const baseDirectives = new Map(base.directives.map((d) => [directiveKey(d), d]));
@@ -234,8 +237,10 @@ export const repoModel: EntryModel<RepoEntry> = {
       if (!was) {
         if (!now) directives.push({ ...d });
       } else if (was.enabled !== d.enabled) {
-        const change = `${d.enabled ? "Enable" : "Disable"} ${key} in ${name}`;
-        if (!now) skipped.push(`${change}: the line was removed outside this page`);
+        const change = d.enabled
+          ? _("Enable {directive} in {name}", { directive: key, name })
+          : _("Disable {directive} in {name}", { directive: key, name });
+        if (!now) skipped.push(_("{change}: the line was removed outside this page", { change }));
         else if (now.enabled === was.enabled) now.enabled = d.enabled;
         else if (now.enabled !== d.enabled) skipped.push(conflict(change));
       }
@@ -246,7 +251,7 @@ export const repoModel: EntryModel<RepoEntry> = {
       const now = find(key);
       if (!now) continue;
       if (now.enabled === was.enabled) directives = directives.filter((d) => d !== now);
-      else skipped.push(conflict(`Remove ${key} from ${name}`));
+      else skipped.push(conflict(_("Remove {directive} from {name}", { directive: key, name })));
     }
 
     return {
@@ -340,10 +345,10 @@ export const RepositoriesView: React.FC = () => {
   const [fileReloadKey, setFileReloadKey] = useState(0);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const permission = useAdminPermission();
-  const saveGate = useMutationGate("save repositories", { permission });
-  const restoreGate = useMutationGate("restore pacman.conf", { permission });
-  const deleteBackupGate = useMutationGate("delete backups", { permission });
-  const keyGate = useMutationGate("add keys", { permission });
+  const saveGate = useMutationGate(_("save repositories"), { permission });
+  const restoreGate = useMutationGate(_("restore pacman.conf"), { permission });
+  const deleteBackupGate = useMutationGate(_("delete backups"), { permission });
+  const keyGate = useMutationGate(_("add keys"), { permission });
   const lockId = useId();
   const selectAllId = useId();
 
@@ -372,10 +377,10 @@ export const RepositoriesView: React.FC = () => {
       return { backupTimestamp: result.backup_timestamp, revision: result.revision };
     },
     get savedTitle() {
-      return pendingWriteRef.current?.title ?? `Saved ${CONF_PATH}`;
+      return pendingWriteRef.current?.title ?? _("Saved {file}", { file: CONF_PATH });
     },
-    notSavedAnnouncement: "Repositories not saved",
-    changeSources: "IgnorePkg from Updates, or another program",
+    notSavedAnnouncement: _("Repositories not saved"),
+    changeSources: _("IgnorePkg from Updates, or another program"),
     onWritten: () => refreshBackupList(),
   });
   const { applyRead, clear: clearEditor, readFailed, refreshFromOutside } = editor;
@@ -513,7 +518,7 @@ export const RepositoriesView: React.FC = () => {
     const backup = backups.find((b) => b.timestamp === timestamp);
     return editor.restoreFrom(
       timestamp,
-      backup ? `Restored ${CONF_PATH} from ${backup.date}` : `Restored ${CONF_PATH}`,
+      backup ? _("Restored {file} from {date}", { file: CONF_PATH, date: backup.date }) : _("Restored {file}", { file: CONF_PATH }),
     );
   };
 
@@ -624,7 +629,9 @@ export const RepositoriesView: React.FC = () => {
     pendingWriteRef.current = {
       kind: "add",
       name: entry.name,
-      title: signedKey ? `[${entry.name}] added, key for ${signedKey} locally signed` : `Added [${entry.name}]`,
+      title: signedKey
+        ? _("[{name}] added, key for {key} locally signed", { name: entry.name, key: signedKey })
+        : _("Added [{name}]", { name: entry.name }),
       signedKey,
     };
     setRepos(next);
@@ -663,7 +670,7 @@ export const RepositoriesView: React.FC = () => {
     const at = shown.indexOf(name);
     const neighbour = shown[at + 1] ?? shown[at - 1];
     focusAfterCloseRef.current = () => {
-      const kebab = neighbour ? repoRow(tableWrapRef.current, neighbour)?.querySelector<HTMLElement>("[aria-label^='More actions for']") : null;
+      const kebab = neighbour ? repoRow(tableWrapRef.current, neighbour)?.querySelector<HTMLElement>(`[aria-label^='${_("More actions for")}']`) : null;
       (kebab ?? searchWrapRef.current?.querySelector("input"))?.focus();
     };
     const foreign = removePackages.status === "ready" ? removePackages.total : 0;
@@ -671,8 +678,10 @@ export const RepositoriesView: React.FC = () => {
       kind: "remove",
       name,
       title: foreign > 0
-        ? `Removed [${name}]; ${plural(foreign, "installed package is", "installed packages are")} now foreign`
-        : `Removed [${name}]`,
+        ? (foreign === 1
+          ? _("Removed [{name}]; 1 installed package is now foreign", { name })
+          : _("Removed [{name}]; {count} installed packages are now foreign", { name, count: foreign }))
+        : _("Removed [{name}]", { name }),
       signedKey: null,
     };
     const next = editor.entries.filter((r) => r.name !== name);
@@ -761,7 +770,7 @@ export const RepositoriesView: React.FC = () => {
   const pendingChanges = editor.pendingChanges;
   const hasChanges = editor.hasChanges;
   const backupWriting = editor.writing || deletingBackups;
-  const backupBlockedReason = backupWriting ? `${CONF_PATH} is being written` : null;
+  const backupBlockedReason = backupWriting ? _("{file} is being written", { file: CONF_PATH }) : null;
 
   const baselineByName = new Map((editor.loaded ?? []).map((r) => [r.name, r]));
   const needsInsecureAck = (repo: RepoEntry): boolean =>
@@ -772,14 +781,14 @@ export const RepositoriesView: React.FC = () => {
     (r) => needsInsecureAck(r) && !insecureAcks.has(insecureAckKey(r.name, r.sig_level || "")),
   );
   const insecureBlockedReason = unackedInsecure
-    ? `Confirm SigLevel = ${unackedInsecure.sig_level} for [${unackedInsecure.name}] first`
+    ? _("Confirm SigLevel = {sigLevel} for [{name}] first", { sigLevel: unackedInsecure.sig_level ?? "", name: unackedInsecure.name })
     : null;
 
   const saveBlockedReason = saveGate.blocked
-    ? saveGate.reason ?? "Saving is not available"
-    : !editor.revision ? "Reload pacman.conf before saving"
+    ? saveGate.reason ?? _("Saving is not available")
+    : !editor.revision ? _("Reload pacman.conf before saving")
     : !hasPackageSource(repos)
-      ? "Enable at least one repository with an active Server or Include line"
+      ? _("Enable at least one repository with an active Server or Include line")
       : insecureBlockedReason;
 
   const handleRestoreClick = (timestamp: number) => {
@@ -800,9 +809,9 @@ export const RepositoriesView: React.FC = () => {
   };
 
   const deleteLabel = (targets: number[]) => {
-    if (targets.length !== 1) return `Delete ${targets.length} backups`;
+    if (targets.length !== 1) return _("Delete {count} backups", { count: targets.length });
     const backup = backups.find((b) => b.timestamp === targets[0]);
-    return backup ? `Delete backup from ${backup.date}` : "Delete 1 backup";
+    return backup ? _("Delete backup from {date}", { date: backup.date }) : _("Delete 1 backup");
   };
   const allBackupsSelected = backups.length > 0 && selectedBackups.size === backups.length;
 
@@ -820,7 +829,7 @@ export const RepositoriesView: React.FC = () => {
     <ConfigWriteAlerts
       editor={editor}
       fileLabel="pacman.conf"
-      notSavedTitle="Repositories not saved"
+      notSavedTitle={_("Repositories not saved")}
       saveBlockedReason={saveBlockedReason}
       restoreGate={restoreGate}
     />
@@ -834,10 +843,10 @@ export const RepositoriesView: React.FC = () => {
           <EmptyState
             headingLevel="h2"
             icon={Spinner}
-            titleText="Loading repositories"
+            titleText={_("Loading repositories")}
           >
             <EmptyStateBody>
-              Reading repository configuration…
+              {_("Reading repository configuration…")}
             </EmptyStateBody>
           </EmptyState>
         </CardBody>
@@ -849,7 +858,7 @@ export const RepositoriesView: React.FC = () => {
     return (
       <Card>
         <CardBody>
-          <LoadErrorState what="repositories" code={loadErrorCode} error={error} details={errorDetails} onRetry={() => loadRepos()} />
+          <LoadErrorState what={_("repositories")} code={loadErrorCode} error={error} details={errorDetails} onRetry={() => loadRepos()} />
         </CardBody>
       </Card>
     );
@@ -863,15 +872,15 @@ export const RepositoriesView: React.FC = () => {
           <EmptyState
             headingLevel="h2"
             icon={GlobeIcon}
-            titleText="No repositories found"
+            titleText={_("No repositories found")}
           >
             <EmptyStateBody>
-              No repository sections were found in pacman.conf.
+              {_("No repository sections were found in pacman.conf.")}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="secondary" onClick={() => loadRepos()}>
-                  Refresh
+                  {_("Refresh")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -890,15 +899,15 @@ export const RepositoriesView: React.FC = () => {
         isInline
         isPlain
         title={notSynced.has(shownWrite.name)
-          ? `Packages from [${shownWrite.name}] appear after the next system upgrade`
-          : `Undo removes [${shownWrite.name}]; the key stays signed`}
+          ? _("Packages from [{name}] appear after the next system upgrade", { name: shownWrite.name })
+          : _("Undo removes [{name}]; the key stays signed", { name: shownWrite.name })}
         className="pf-v6-u-mb-md"
         actionLinks={notSynced.has(shownWrite.name) ? (
-          <AlertActionLink onClick={() => navigate("updates")}>Go to Updates</AlertActionLink>
+          <AlertActionLink onClick={() => navigate("updates")}>{_("Go to Updates")}</AlertActionLink>
         ) : undefined}
       >
         {notSynced.has(shownWrite.name) && shownWrite.signedKey && (
-          <>Undo removes [{shownWrite.name}]; the key for {shownWrite.signedKey} stays signed.</>
+          <>{_("Undo removes [{name}]; the key for {key} stays signed.", { name: shownWrite.name, key: shownWrite.signedKey })}</>
         )}
       </Alert>
     )}
@@ -907,10 +916,10 @@ export const RepositoriesView: React.FC = () => {
       <CardBody>
         <Flex spaceItems={{ default: "spaceItemsLg" }}>
           <FlexItem>
-            <StatBox label="Total" value={(visibleRepos.length).toLocaleString()} />
+            <StatBox label={_("Total")} value={(visibleRepos.length).toLocaleString()} />
           </FlexItem>
           <FlexItem>
-            <StatBox label="Enabled" value={(enabledCount).toLocaleString()} color="success" />
+            <StatBox label={_("Enabled")} value={(enabledCount).toLocaleString()} color="success" />
           </FlexItem>
         </Flex>
       </CardBody>
@@ -922,11 +931,11 @@ export const RepositoriesView: React.FC = () => {
             <ToolbarItem>
               <div ref={searchWrapRef}>
               <SearchInput
-                placeholder="Search repositories…"
+                placeholder={_("Search repositories…")}
                 value={searchFilter}
                 onChange={(_event: React.SyntheticEvent, value: string) => applySearchFilter(value)}
                 onClear={() => applySearchFilter("")}
-                aria-label="Search repositories"
+                aria-label={_("Search repositories")}
               />
               </div>
             </ToolbarItem>
@@ -938,17 +947,17 @@ export const RepositoriesView: React.FC = () => {
                 variant="secondary"
                 onClick={() => setAddOpen(true)}
               >
-                Add repository
+                {_("Add repository")}
               </GatedButton>
             </ToolbarItem>
             <ToolbarItem>
               <GatedButton
-                disabledReason={saveBlockedReason ?? lock ?? (!hasChanges && "No changes to save")}
+                disabledReason={saveBlockedReason ?? lock ?? (!hasChanges && _("No changes to save"))}
                 variant="primary"
                 onClick={handleSave}
                 isLoading={editor.saving}
               >
-                Save changes
+                {_("Save changes")}
               </GatedButton>
             </ToolbarItem>
           </ToolbarContent>
@@ -957,35 +966,35 @@ export const RepositoriesView: React.FC = () => {
         <ConfigPendingChanges
           editor={editor}
           renderText={changedSectionsText}
-          textCaption="Changed sections as they will be written. Comments and other lines in each section are kept."
+          textCaption={_("Changed sections as they will be written. Comments and other lines in each section are kept.")}
           onDiscard={handleDiscard}
         />
 
         <div ref={tableWrapRef}>
-        <Table aria-label="Repository list" variant="compact">
+        <Table aria-label={_("Repository list")} variant="compact">
           <Thead noWrap>
             <Tr>
-              <Th width={10}>Enabled</Th>
-              <Th>Repository</Th>
+              <Th width={10}>{_("Enabled")}</Th>
+              <Th>{_("Repository")}</Th>
               <Th
                 width={25}
-                info={helpInfo("signature levels", "Never: skip signature checks. Optional: verify if present. Required: must have a valid signature from any key. TrustedOnly: must be signed by a key in the local keyring.", "Signature level")}
+                info={helpInfo(_("signature levels"), _("Never: skip signature checks. Optional: verify if present. Required: must have a valid signature from any key. TrustedOnly: must be signed by a key in the local keyring."), _("Signature level"))}
               >
                 SigLevel
               </Th>
-              <Th width={10}>Servers</Th>
-              <Th width={10}>Actions</Th>
+              <Th width={10}>{_("Servers")}</Th>
+              <Th width={10}>{_("Actions")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {filteredRepos.length === 0 && (
               <Tr>
                 <Td colSpan={5}>
-                  <EmptyState headingLevel="h3" titleText="No repositories match" variant="sm">
-                    <EmptyStateBody>No repository in pacman.conf matches the current search.</EmptyStateBody>
+                  <EmptyState headingLevel="h3" titleText={_("No repositories match")} variant="sm">
+                    <EmptyStateBody>{_("No repository in pacman.conf matches the current search.")}</EmptyStateBody>
                     <EmptyStateFooter>
                       <EmptyStateActions>
-                        <Button variant="link" onClick={() => applySearchFilter("")}>Clear search</Button>
+                        <Button variant="link" onClick={() => applySearchFilter("")}>{_("Clear search")}</Button>
                       </EmptyStateActions>
                     </EmptyStateFooter>
                   </EmptyState>
@@ -1015,22 +1024,22 @@ export const RepositoriesView: React.FC = () => {
               const showInsecureAck = needsInsecureAck(repo);
               const rows = [
                 <Tr key={repo.name} data-repo={repo.name} isRowSelected={justAdded}>
-                  <Td dataLabel="Enabled">
+                  <Td dataLabel={_("Enabled")}>
                     <Switch
                       id={`switch-${actualIndex}`}
                       isChecked={repo.enabled}
                       onChange={() => handleToggleEnabled(actualIndex)}
-                      aria-label={`Enable repository ${repo.name}`}
+                      aria-label={_("Enable repository {name}", { name: repo.name })}
                       {...lockProps}
                     />
                   </Td>
-                  <Td dataLabel="Repository">
+                  <Td dataLabel={_("Repository")}>
                     <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }} flexWrap={{ default: "nowrap" }}>
                     <FlexItem>
                     <Button
                       variant="plain"
                       className="pf-v6-u-p-0"
-                      aria-label={`Expand ${repo.name}`}
+                      aria-label={_("Expand {name}", { name: repo.name })}
                       aria-expanded={isExpanded}
                       onClick={() => handleToggleExpand(repo.name)}
                     >
@@ -1044,19 +1053,19 @@ export const RepositoriesView: React.FC = () => {
                       </Flex>
                     </Button>
                     </FlexItem>
-                    {justAdded && <FlexItem><Label isCompact color="green">Added</Label></FlexItem>}
+                    {justAdded && <FlexItem><Label isCompact color="green">{_("Added")}</Label></FlexItem>}
                     {notSynced.has(repo.name) && editor.loaded?.some((r) => r.name === repo.name && r.enabled) && (
-                      <FlexItem><Label isCompact color="orange">Not synced yet</Label></FlexItem>
+                      <FlexItem><Label isCompact color="orange">{_("Not synced yet")}</Label></FlexItem>
                     )}
                     {editor.isEdited(repo) && (
                       <>
-                        <FlexItem><Label isCompact color="blue">Edited</Label></FlexItem>
+                        <FlexItem><Label isCompact color="blue">{_("Edited")}</Label></FlexItem>
                         <FlexItem>
                           <GatedButton
                             disabledReason={lock}
                             variant="plain"
                             size="sm"
-                            aria-label={`Revert changes to [${repo.name}]`}
+                            aria-label={_("Revert changes to [{name}]", { name: repo.name })}
                             onClick={() => editor.revert(repo.name)}
                           >
                             <UndoIcon />
@@ -1083,7 +1092,7 @@ export const RepositoriesView: React.FC = () => {
                         if (isEditingCustom) endCustomEdit(actualIndex, false);
                         handleSigLevelChange(actualIndex, value);
                       }}
-                      aria-label={`SigLevel for ${repo.name}`}
+                      aria-label={_("SigLevel for {name}", { name: repo.name })}
                     >
                       {SIG_LEVEL_OPTIONS.map((opt) => (
                         <FormSelectOption
@@ -1096,13 +1105,13 @@ export const RepositoriesView: React.FC = () => {
                         <FormSelectOption
                           key={PARSED_CUSTOM}
                           value={PARSED_CUSTOM}
-                          label={`Custom: ${sigValue}`}
+                          label={_("Custom: {sigValue}", { sigValue })}
                         />
                       )}
                       <FormSelectOption
                         key={ENTER_CUSTOM}
                         value={ENTER_CUSTOM}
-                        label={"Custom\u2026"}
+                        label={_("Custom\u2026")}
                       />
                     </FormSelect>
                     {isEditingCustom && (
@@ -1123,21 +1132,21 @@ export const RepositoriesView: React.FC = () => {
                           }
                         }}
                         placeholder="PackageRequired DatabaseOptional"
-                        aria-label={`Custom SigLevel for ${repo.name}`}
+                        aria-label={_("Custom SigLevel for {name}", { name: repo.name })}
                         autoFocus
                       />
                     )}
                   </Td>
-                  <Td dataLabel="Servers">
+                  <Td dataLabel={_("Servers")}>
                     <Label isCompact>{serverCount}</Label>
                   </Td>
-                  <Td dataLabel="Actions">
+                  <Td dataLabel={_("Actions")}>
                     <Flex spaceItems={{ default: "spaceItemsXs" }}>
                       <FlexItem>
                         <GatedButton
                           disabledReason={lock}
                           variant="plain"
-                          aria-label={`Move [${repo.name}] up`}
+                          aria-label={_("Move [{name}] up", { name: repo.name })}
                           onClick={() => prevVisible && swapByName(repo.name, prevVisible.name)}
                           isDisabled={!lock && !prevVisible}
                         >
@@ -1148,7 +1157,7 @@ export const RepositoriesView: React.FC = () => {
                         <GatedButton
                           disabledReason={lock}
                           variant="plain"
-                          aria-label={`Move [${repo.name}] down`}
+                          aria-label={_("Move [{name}] down", { name: repo.name })}
                           onClick={() => nextVisible && swapByName(repo.name, nextVisible.name)}
                           isDisabled={!lock && !nextVisible}
                         >
@@ -1162,7 +1171,7 @@ export const RepositoriesView: React.FC = () => {
                           onSelect={() => setOpenKebab(null)}
                           popperProps={{ position: "right" }}
                           toggle={kebabToggle(
-                            `More actions for ${repo.name}`,
+                            _("More actions for {name}", { name: repo.name }),
                             openKebab === repo.name,
                             () => setOpenKebab(openKebab === repo.name ? null : repo.name),
                           )}
@@ -1173,14 +1182,14 @@ export const RepositoriesView: React.FC = () => {
                               isDisabled={!lock && !prevVisible}
                               onClick={() => moveToEdge(repo.name, "top")}
                             >
-                              Move to top
+                              {_("Move to top")}
                             </GatedDropdownItem>
                             <GatedDropdownItem
                               disabledReason={lock}
                               isDisabled={!lock && !nextVisible}
                               onClick={() => moveToEdge(repo.name, "bottom")}
                             >
-                              Move to bottom
+                              {_("Move to bottom")}
                             </GatedDropdownItem>
                             {!ARCH_REPOS.has(repo.name) && <Divider component="li" />}
                             {!ARCH_REPOS.has(repo.name) && (
@@ -1190,7 +1199,7 @@ export const RepositoriesView: React.FC = () => {
                                 isDanger
                                 onClick={() => openRemove(repo.name)}
                               >
-                                Remove [{repo.name}]
+                                {_("Remove [{name}]", { name: repo.name })}
                               </GatedDropdownItem>
                             )}
                           </DropdownList>
@@ -1212,7 +1221,7 @@ export const RepositoriesView: React.FC = () => {
                         section={`[${repo.name}]`}
                         checked={insecureAcks.has(insecureAckKey(repo.name, sig))}
                         onChange={(checked) => setInsecureAck(repo.name, sig, checked)}
-                        note="Save stays blocked until you confirm."
+                        note={_("Save stays blocked until you confirm.")}
                       />
                     </Td>
                   </Tr>,
@@ -1223,42 +1232,42 @@ export const RepositoriesView: React.FC = () => {
                 rows.push(
                   <Tr key={`${repo.name}-directives`}>
                     <Td colSpan={5}>
-                      <Table aria-label={`Directives for ${repo.name}`} variant="compact" borders={false}>
+                      <Table aria-label={_("Directives for {name}", { name: repo.name })} variant="compact" borders={false}>
                         <Thead noWrap>
                           <Tr>
-                            <Th width={10} screenReaderText="Active" />
-                            <Th width={15}>Type</Th>
-                            <Th>Value</Th>
-                            <Th width={10} screenReaderText="Remove" />
+                            <Th width={10} screenReaderText={_("Active")} />
+                            <Th width={15}>{_("Type")}</Th>
+                            <Th>{_("Value")}</Th>
+                            <Th width={10} screenReaderText={_("Remove")} />
                           </Tr>
                         </Thead>
                         <Tbody>
                           {repo.directives.map((directive, di) => (
                             <Tr key={`${directive.directive_type}-${di}`}>
-                              <Td dataLabel="Active">
+                              <Td dataLabel={_("Active")}>
                                 <Switch
                                   id={`directive-switch-${actualIndex}-${di}`}
                                   isChecked={directive.enabled}
                                   onChange={() => handleToggleDirectiveEnabled(actualIndex, di)}
-                                  aria-label={`Enable directive ${directive.value}`}
+                                  aria-label={_("Enable directive {value}", { value: directive.value })}
                                   {...lockProps}
                                 />
                               </Td>
-                              <Td dataLabel="Type">
+                              <Td dataLabel={_("Type")}>
                                 <Label color={directive.directive_type === "Server" ? "blue" : "orange"} isCompact>
                                   {directive.directive_type}
                                 </Label>
                               </Td>
-                              <Td dataLabel="Value">
+                              <Td dataLabel={_("Value")}>
                                 <span style={{ fontFamily: "var(--pf-t--global--font--family--mono)", fontSize: "0.875rem", opacity: directive.enabled ? 1 : 0.5 }}>
                                   {directive.value}
                                 </span>
                               </Td>
-                              <Td dataLabel="Remove">
+                              <Td dataLabel={_("Remove")}>
                                 <GatedButton
                                   disabledReason={lock}
                                   variant="plain"
-                                  aria-label={`Remove directive ${directive.value}`}
+                                  aria-label={_("Remove directive {value}", { value: directive.value })}
                                   onClick={() => handleRemoveDirective(actualIndex, di)}
                                 >
                                   <TrashIcon />
@@ -1268,7 +1277,7 @@ export const RepositoriesView: React.FC = () => {
                           ))}
                           <Tr>
                             <Td />
-                            <Td dataLabel="Type">
+                            <Td dataLabel={_("Type")}>
                               <FormSelect
                                 value={newDirectiveTypes[repo.name] || "Server"}
                                 onChange={(_event, value) =>
@@ -1277,13 +1286,13 @@ export const RepositoriesView: React.FC = () => {
                                     [repo.name]: value as "Server" | "Include",
                                   }))
                                 }
-                                aria-label="New directive type"
+                                aria-label={_("New directive type")}
                               >
                                 <FormSelectOption value="Server" label="Server" />
                                 <FormSelectOption value="Include" label="Include" />
                               </FormSelect>
                             </Td>
-                            <Td dataLabel="Value">
+                            <Td dataLabel={_("Value")}>
                               <TextInput
                                 validated={newDirectiveProblem ? "error" : "default"}
                                 aria-describedby={newDirectiveProblem ? `add-directive-help-${repo.name}` : undefined}
@@ -1300,7 +1309,7 @@ export const RepositoriesView: React.FC = () => {
                                     ? "https://mirror.example.org/$repo/os/$arch"
                                     : "/etc/pacman.d/mirrorlist"
                                 }
-                                aria-label="New directive value"
+                                aria-label={_("New directive value")}
                               />
                               {newDirectiveProblem && (
                                 <FormHelperText>
@@ -1310,14 +1319,14 @@ export const RepositoriesView: React.FC = () => {
                                 </FormHelperText>
                               )}
                             </Td>
-                            <Td dataLabel="Add">
+                            <Td dataLabel={_("Add")}>
                               <GatedButton
                                 disabledReason={lock}
                                 variant="secondary"
                                 onClick={() => handleAddDirective(repo.name, actualIndex)}
                                 isDisabled={!lock && (!newDirectiveValues[repo.name]?.trim() || newDirectiveProblem !== null)}
                               >
-                                Add
+                                {_("Add")}
                               </GatedButton>
                             </Td>
                           </Tr>
@@ -1336,33 +1345,33 @@ export const RepositoriesView: React.FC = () => {
 
         <div className="pf-v6-u-mt-md">
           <ExpandableSection
-            toggleText={backupsExpanded ? "Hide backup history" : "Backup history"}
+            toggleText={backupsExpanded ? _("Hide backup history") : _("Backup history")}
             onToggle={handleBackupsToggle}
             isExpanded={backupsExpanded}
           >
             {backupsLoading ? (
               <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }}>
                 <FlexItem><Spinner size="md" /></FlexItem>
-                <FlexItem>Loading backups…</FlexItem>
+                <FlexItem>{_("Loading backups…")}</FlexItem>
               </Flex>
             ) : backupError && backups.length === 0 ? (
               <Alert
                 variant="danger"
                 isInline
                 isPlain
-                title="Backups could not be listed"
-                actionLinks={<AlertActionLink onClick={loadBackups}>Try again</AlertActionLink>}
+                title={_("Backups could not be listed")}
+                actionLinks={<AlertActionLink onClick={loadBackups}>{_("Try again")}</AlertActionLink>}
               >
                 {sanitizeErrorMessage(backupError)}<ErrorDetails details={backupErrorDetails} />
               </Alert>
             ) : backups.length === 0 ? (
               <div className="pf-v6-u-color-200">
-                No backups yet. A backup is created automatically each time you save.
+                {_("No backups yet. A backup is created automatically each time you save.")}
               </div>
             ) : (
               <>
               {deleteError && (
-                <Alert variant="danger" isInline isPlain title="Backups not deleted" className="pf-v6-u-mb-sm">
+                <Alert variant="danger" isInline isPlain title={_("Backups not deleted")} className="pf-v6-u-mb-sm">
                   {sanitizeErrorMessage(deleteError)}
                 </Alert>
               )}
@@ -1370,47 +1379,49 @@ export const RepositoriesView: React.FC = () => {
                 <FlexItem>
                   <GatedButton
                     gate={deleteBackupGate}
-                    disabledReason={backupBlockedReason ?? (selectedBackups.size === 0 && "Select at least one backup")}
+                    disabledReason={backupBlockedReason ?? (selectedBackups.size === 0 && _("Select at least one backup"))}
                     variant="danger"
                     size="sm"
                     icon={<TrashIcon />}
                     onClick={() => setDeleteTargets(Array.from(selectedBackups))}
                     isLoading={deletingBackups}
                   >
-                    Delete {selectedBackups.size > 0 ? `(${selectedBackups.size})` : "selected"}
+                    {selectedBackups.size > 0
+                      ? _("Delete ({count})", { count: selectedBackups.size })
+                      : _("Delete selected")}
                   </GatedButton>
                 </FlexItem>
               </Flex>
-              <Table aria-label="pacman.conf backups" variant="compact">
+              <Table aria-label={_("pacman.conf backups")} variant="compact">
                 <Thead noWrap>
                   <Tr>
-                    <Th screenReaderText="Select">
+                    <Th screenReaderText={_("Select")}>
                       <Checkbox
                         id={selectAllId}
                         isChecked={allBackupsSelected ? true : selectedBackups.size > 0 ? null : false}
                         onChange={(_event, checked) =>
                           setSelectedBackups(checked ? new Set(backups.map((b) => b.timestamp)) : new Set())}
-                        aria-label="Select all backups"
+                        aria-label={_("Select all backups")}
                       />
                     </Th>
-                    <Th>Date</Th>
-                    <Th width={20}>Repositories</Th>
-                    <Th width={15}>Size</Th>
-                    <Th width={20} screenReaderText="Actions" />
+                    <Th>{_("Date")}</Th>
+                    <Th width={20}>{_("Repositories")}</Th>
+                    <Th width={15}>{_("Size")}</Th>
+                    <Th width={20} screenReaderText={_("Actions")} />
                   </Tr>
                 </Thead>
                 <Tbody>
                   {backups.map((b) => (
                     <Tr key={b.timestamp}>
                       <RowSelectCell
-                        label={`Select backup from ${b.date}`}
+                        label={_("Select backup from {date}", { date: b.date })}
                         isSelected={selectedBackups.has(b.timestamp)}
                         onSelect={() => toggleBackupSelection(b.timestamp)}
                       />
-                      <Td dataLabel="Date"><TimeAgo timestamp={b.timestamp} /></Td>
-                      <Td dataLabel="Repositories">{b.enabled_count} / {b.repo_count} enabled</Td>
-                      <Td dataLabel="Size">{formatSize(b.size)}</Td>
-                      <Td dataLabel="Actions">
+                      <Td dataLabel={_("Date")}><TimeAgo timestamp={b.timestamp} /></Td>
+                      <Td dataLabel={_("Repositories")}>{_("{enabled} / {total} enabled", { enabled: b.enabled_count, total: b.repo_count })}</Td>
+                      <Td dataLabel={_("Size")}>{formatSize(b.size)}</Td>
+                      <Td dataLabel={_("Actions")}>
                         <Flex spaceItems={{ default: "spaceItemsSm" }}>
                           <FlexItem>
                             <GatedButton
@@ -1420,7 +1431,7 @@ export const RepositoriesView: React.FC = () => {
                               isLoading={editor.restoring === b.timestamp}
                               onClick={() => handleRestoreClick(b.timestamp)}
                             >
-                              Restore
+                              {_("Restore")}
                             </GatedButton>
                           </FlexItem>
                           <FlexItem>
@@ -1428,7 +1439,7 @@ export const RepositoriesView: React.FC = () => {
                               gate={deleteBackupGate}
                               disabledReason={backupBlockedReason}
                               variant="plain"
-                              aria-label={`Delete backup from ${b.date}`}
+                              aria-label={_("Delete backup from {date}", { date: b.date })}
                               onClick={() => setDeleteTargets([b.timestamp])}
                             >
                               <TrashIcon />
@@ -1456,7 +1467,7 @@ export const RepositoriesView: React.FC = () => {
     </Card>
     <ConfirmModal
       isOpen={deleteTargets !== null}
-      title={deleteTargets?.length === 1 ? "Delete pacman.conf backup?" : "Delete pacman.conf backups?"}
+      title={deleteTargets?.length === 1 ? _("Delete pacman.conf backup?") : _("Delete pacman.conf backups?")}
       severity="warning"
       commitVariant="danger"
       commitLabel={deleteLabel(deleteTargets ?? [])}
@@ -1464,8 +1475,8 @@ export const RepositoriesView: React.FC = () => {
       onConfirm={() => deleteTargets !== null && handleDeleteBackups(deleteTargets)}
       onClose={() => setDeleteTargets(null)}
     >
-      A deleted backup cannot be restored or recovered. The current
-      {" "}{CONF_PATH} is not changed.
+      {_("A deleted backup cannot be restored or recovered. The current")}
+      {" "}{CONF_PATH} {_("is not changed.")}
     </ConfirmModal>
     <RestoreGuardModal
       isOpen={restoreTarget !== null}
@@ -1490,49 +1501,51 @@ export const RepositoriesView: React.FC = () => {
     )}
     <ConfirmModal
       isOpen={removeTarget !== null}
-      title={`Remove [${removeTarget ?? ""}] from pacman.conf?`}
+      title={_("Remove [{name}] from pacman.conf?", { name: removeTarget ?? "" })}
       severity="warning"
       commitVariant="danger"
       commitLabel={pendingChanges.length > 0
-        ? `Remove [${removeTarget ?? ""}] and save ${plural(pendingChanges.length, "other change")}`
-        : `Remove [${removeTarget ?? ""}]`}
+        ? (pendingChanges.length === 1
+          ? _("Remove [{name}] and save 1 other change", { name: removeTarget ?? "" })
+          : _("Remove [{name}] and save {count} other changes", { name: removeTarget ?? "", count: pendingChanges.length }))
+        : _("Remove [{name}]", { name: removeTarget ?? "" })}
       gate={saveGate}
       disabledReason={lock
-        ?? (removePackages.status === "loading" ? `Listing installed packages from [${removeTarget ?? ""}]…` : null)
+        ?? (removePackages.status === "loading" ? _("Listing installed packages from [{name}]…", { name: removeTarget ?? "" }) : null)
         ?? insecureBlockedReason}
       onConfirm={() => removeTarget !== null && handleRemoveRepository(removeTarget)}
       onClose={closeRemove}
     >
       <p>
-        pacman stops syncing [{removeTarget}]. Packages installed from it stay
-        installed, get no updates and show as foreign. The previous pacman.conf
-        is kept as a backup, and Undo restores it.
+        {_("pacman stops syncing [{name}]. Packages installed from it stay installed, get no updates and show as foreign. The previous pacman.conf is kept as a backup, and Undo restores it.", { name: removeTarget ?? "" })}
       </p>
       <div className="pf-v6-u-mt-sm" aria-live="polite">
         {removePackages.status === "loading" && (
           <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }}>
             <FlexItem><Spinner size="md" /></FlexItem>
-            <FlexItem>Listing installed packages from [{removeTarget}]…</FlexItem>
+            <FlexItem>{_("Listing installed packages from [{name}]…", { name: removeTarget ?? "" })}</FlexItem>
           </Flex>
         )}
         {removePackages.status === "disabled" && (
-          <>[{removeTarget}] is disabled, so pacman tracks no installed packages to it.</>
+          <>{_("[{name}] is disabled, so pacman tracks no installed packages to it.", { name: removeTarget ?? "" })}</>
         )}
         {removePackages.status === "failed" && (
-          <Alert component="h2" variant="warning" isInline isPlain title="Installed packages could not be listed">
+          <Alert component="h2" variant="warning" isInline isPlain title={_("Installed packages could not be listed")}>
             {sanitizeErrorMessage(removePackages.message)}
           </Alert>
         )}
         {removePackages.status === "ready" && (removePackages.total === 0 ? (
-          <>No installed package comes from [{removeTarget}].</>
+          <>{_("No installed package comes from [{name}].", { name: removeTarget ?? "" })}</>
         ) : (
           <>
-            {plural(removePackages.total, "installed package")} from [{removeTarget}]:
-            <ul aria-label={`Installed packages from [${removeTarget}]`}>
+            {removePackages.total === 1
+              ? _("1 installed package from [{name}]:", { name: removeTarget ?? "" })
+              : _("{count} installed packages from [{name}]:", { count: removePackages.total, name: removeTarget ?? "" })}
+            <ul aria-label={_("Installed packages from [{name}]", { name: removeTarget ?? "" })}>
               {removePackages.names.slice(0, REMOVE_LIST_LIMIT).map((n) => <li key={n}>{n}</li>)}
             </ul>
             {removePackages.total > REMOVE_LIST_LIMIT && (
-              <>and {removePackages.total - REMOVE_LIST_LIMIT} more</>
+              <>{_("and {count} more", { count: removePackages.total - REMOVE_LIST_LIMIT })}</>
             )}
           </>
         ))}

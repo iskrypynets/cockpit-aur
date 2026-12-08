@@ -13,6 +13,7 @@ import {
 } from "@patternfly/react-icons";
 import { getSyncPackageInfo, type InstallReason } from "../api";
 import type { MutationGate } from "../hooks/useMutationGate";
+import { _ } from "../i18n";
 import { vercmp } from "../vercmp";
 import { GatedDropdownItem } from "./GatedButton";
 
@@ -53,7 +54,7 @@ export async function readSyncVersion(name: string, repo?: string): Promise<stri
 }
 
 export const reasonPhrase = (reason: InstallReason) =>
-  reason === "dependency" ? "a dependency" : "explicitly installed";
+  reason === "dependency" ? _("a dependency") : _("explicitly installed");
 
 export interface PackageVerbState {
   name: string;
@@ -88,15 +89,15 @@ export interface PackageVerbState {
 
 function reinstallBlock(s: PackageVerbState, installed: string): string | undefined {
   const { name, repository, syncVersion } = s;
-  if (repository === undefined) return `Checking the repositories for ${name}…`;
-  if (repository === null) return `${name} is in no configured repository, so there is no build to reinstall`;
-  if (syncVersion === undefined) return "Checking the repository version…";
-  if (syncVersion === null) return `Could not read the ${repository} version of ${name}`;
+  if (repository === undefined) return _("Checking the repositories for {name}…", { name });
+  if (repository === null) return _("{name} is in no configured repository, so there is no build to reinstall", { name });
+  if (syncVersion === undefined) return _("Checking the repository version…");
+  if (syncVersion === null) return _("Could not read the {repo} version of {name}", { repo: repository, name });
   if (syncVersion === installed) return undefined;
   // Installing a different repository build would change this one package outside the system upgrade.
   return vercmp(syncVersion, installed) > 0
-    ? `${repository} has ${syncVersion}; reinstalling would upgrade ${name} alone. Upgrade it from Updates`
-    : `${repository} has ${syncVersion}; reinstalling would replace ${name} ${installed} with that older build`;
+    ? _("{repo} has {version}; reinstalling would upgrade {name} alone. Upgrade it from Updates", { repo: repository, version: syncVersion, name })
+    : _("{repo} has {version}; reinstalling would replace {name} {installed} with that older build", { repo: repository, version: syncVersion, name, installed });
 }
 
 /** Package actions in stable order, with pending checks disabled in place. */
@@ -104,13 +105,13 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
   const { name, on } = s;
   const verbs: PackageVerb[] = [];
   if (on.viewDetails) {
-    verbs.push({ id: "details", group: "view", label: `View ${name} details`, icon: <InfoCircleIcon />, run: on.viewDetails });
+    verbs.push({ id: "details", group: "view", label: _("View {name} details", { name }), icon: <InfoCircleIcon />, run: on.viewDetails });
   }
   if (on.viewDependencies) {
-    verbs.push({ id: "dependencies", group: "view", label: `View ${name} dependencies`, icon: <TopologyIcon />, run: on.viewDependencies });
+    verbs.push({ id: "dependencies", group: "view", label: _("View {name} dependencies", { name }), icon: <TopologyIcon />, run: on.viewDependencies });
   }
   if (on.viewHistory) {
-    verbs.push({ id: "history", group: "view", label: `View ${name} history`, icon: <HistoryIcon />, run: on.viewHistory });
+    verbs.push({ id: "history", group: "view", label: _("View {name} history", { name }), icon: <HistoryIcon />, run: on.viewHistory });
   }
 
   if (s.installedVersion === null) {
@@ -118,10 +119,10 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
       verbs.push({
         id: "install",
         group: "mutate",
-        label: `Install ${name}`,
+        label: _("Install {name}", { name }),
         icon: <PlusCircleIcon />,
-        gate: s.gate(`install ${name}`),
-        disabledReason: s.repository === undefined ? `Checking the repositories for ${name}…` : undefined,
+        gate: s.gate(_("install {name}", { name })),
+        disabledReason: s.repository === undefined ? _("Checking the repositories for {name}…", { name }) : undefined,
         pending: s.repository === undefined,
         run: on.install,
       });
@@ -129,16 +130,16 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
     return verbs;
   }
 
-  const checking = s.installedVersion === undefined ? `Checking whether ${name} is installed…` : undefined;
+  const checking = s.installedVersion === undefined ? _("Checking whether {name} is installed…", { name }) : undefined;
   const installed = s.installedVersion ?? "";
 
   verbs.push({
     id: "ignore",
     group: "mutate",
-    label: `${s.ignored ? "Unignore" : "Ignore"} ${name}`,
+    label: s.ignored ? _("Unignore {name}", { name }) : _("Ignore {name}", { name }),
     icon: <BanIcon />,
-    gate: s.ignoreGate ?? s.gate(`${s.ignored ? "unignore" : "ignore"} ${name}`),
-    disabledReason: checking ?? s.busyReason ?? (s.ignored === undefined ? `Checking whether ${name} is ignored…` : undefined),
+    gate: s.ignoreGate ?? s.gate(s.ignored ? _("unignore {name}", { name }) : _("ignore {name}", { name })),
+    disabledReason: checking ?? s.busyReason ?? (s.ignored === undefined ? _("Checking whether {name} is ignored…", { name }) : undefined),
     pending: !!checking || s.ignored === undefined,
     run: () => on.setIgnored(!s.ignored),
   });
@@ -147,12 +148,12 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
   verbs.push({
     id: "reason",
     group: "mutate",
-    label: target ? `Mark ${name} as ${reasonPhrase(target)}` : `Change the install reason of ${name}`,
+    label: target ? _("Mark {name} as {reason}", { name, reason: reasonPhrase(target) }) : _("Change the install reason of {name}", { name }),
     icon: <TagIcon />,
-    gate: s.gate(target ? `mark ${name} as ${reasonPhrase(target)}` : `change the install reason of ${name}`),
+    gate: s.gate(target ? _("mark {name} as {reason}", { name, reason: reasonPhrase(target) }) : _("change the install reason of {name}", { name })),
     disabledReason: checking ?? s.busyReason ?? (s.reason === undefined
-      ? `Checking the install reason of ${name}…`
-      : s.reason === null ? `Could not read the install reason of ${name}` : undefined),
+      ? _("Checking the install reason of {name}…", { name })
+      : s.reason === null ? _("Could not read the install reason of {name}", { name }) : undefined),
     pending: !!checking || s.reason === undefined,
     run: () => { if (target) on.setReason(target); },
   });
@@ -160,9 +161,9 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
   verbs.push({
     id: "reinstall",
     group: "mutate",
-    label: `Reinstall ${name}`,
+    label: _("Reinstall {name}", { name }),
     icon: <RedoIcon />,
-    gate: s.gate(`reinstall ${name}`),
+    gate: s.gate(_("reinstall {name}", { name })),
     disabledReason: checking ?? reinstallBlock(s, installed),
     pending: !!checking || (!!s.repository && s.syncVersion === undefined) || s.repository === undefined,
     run: on.reinstall,
@@ -173,12 +174,12 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
     verbs.push({
       id: "downgradeTo",
       group: "mutate",
-      label: to ? `Downgrade ${name} to ${to}` : `Downgrade ${name} to the replaced version`,
+      label: to ? _("Downgrade {name} to {version}", { name, version: to }) : _("Downgrade {name} to the replaced version", { name }),
       icon: <ArrowDownIcon />,
-      gate: s.gate(`downgrade ${name}`),
+      gate: s.gate(_("downgrade {name}", { name })),
       disabledReason: checking ?? (!to
-        ? `This entry did not replace an earlier version of ${name}`
-        : vercmp(to, installed) >= 0 ? `${to} is not older than the installed ${installed}` : undefined),
+        ? _("This entry did not replace an earlier version of {name}", { name })
+        : vercmp(to, installed) >= 0 ? _("{version} is not older than the installed {installed}", { version: to, installed }) : undefined),
       pending: !!checking,
       run: () => { if (to) on.downgrade(to); },
     });
@@ -188,9 +189,9 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
     verbs.push({
       id: "downgrade",
       group: "mutate",
-      label: `Downgrade ${name}…`,
+      label: _("Downgrade {name}…", { name }),
       icon: <ArrowDownIcon />,
-      gate: s.gate(`downgrade ${name}`),
+      gate: s.gate(_("downgrade {name}", { name })),
       disabledReason: checking,
       pending: !!checking,
       run: () => on.downgrade(),
@@ -200,9 +201,9 @@ export function packageVerbs(s: PackageVerbState): PackageVerb[] {
   verbs.push({
     id: "remove",
     group: "remove",
-    label: `Remove ${name}`,
+    label: _("Remove {name}", { name }),
     icon: <TrashIcon />,
-    gate: s.removeGate ?? s.gate(`remove ${name}`),
+    gate: s.removeGate ?? s.gate(_("remove {name}", { name })),
     disabledReason: checking,
     pending: !!checking,
     isDanger: true,

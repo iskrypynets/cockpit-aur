@@ -13,6 +13,7 @@ import {
 } from "@patternfly/react-core";
 import { usePackageDetailsPanel, type PackageDetailsPanelProps } from "./PackageDetailsPanel";
 import { useAnnounce } from "../contexts/AnnouncerContext";
+import { _ } from "../i18n";
 import { rememberRow, restoreRowFocus, type RowMemo } from "../rowFocus";
 
 // PF's xl breakpoint; narrower layouts overlay the list.
@@ -84,7 +85,7 @@ export const PackageDetailsDrawer: React.FC<PackageDetailsDrawerProps> = ({ acti
     if (!memo || memo.key !== activeKey) return;
     const name = parts.name ?? activeKey;
     cancelRestore.current();
-    cancelRestore.current = restoreRowFocus(memo, () => announce(`${name} is no longer in the list`));
+    cancelRestore.current = restoreRowFocus(memo, () => announce(_("{name} is no longer in the list", { name })));
   };
 
   const closeRef = useRef<() => void>(() => {});
@@ -146,7 +147,7 @@ export const PackageDetailsDrawer: React.FC<PackageDetailsDrawerProps> = ({ acti
     if (!shownName || !previous || shownName === previous) return;
     const panel = wrapperRef.current?.querySelector<HTMLElement>(".pf-v6-c-drawer__panel");
     if (panel) panel.scrollTop = 0;
-    announce(`Details: ${shownName}`);
+    announce(_("Details: {name}", { name: shownName }));
   }, [shownName, announce]);
 
   // Sticky positioning requires clip instead of PF drawer overflow: hidden.
@@ -208,7 +209,7 @@ export const PackageDetailsDrawer: React.FC<PackageDetailsDrawerProps> = ({ acti
               {parts.notices}
             </div>
             <DrawerActions>
-              <DrawerCloseButton onClose={closeByUser} aria-label="Close package details" />
+              <DrawerCloseButton onClose={closeByUser} aria-label={_("Close package details")} />
             </DrawerActions>
           </DrawerHead>
           <DrawerPanelBody>

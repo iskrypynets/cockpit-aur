@@ -92,7 +92,8 @@ import { isNetworkError } from "../offline";
 import { TimeAgo } from "./TimeAgo";
 import { LoadErrorState } from "./LoadErrorState";
 import { HelpPopover, helpInfo } from "./HelpPopover";
-import { plural, sanitizeErrorMessage } from "../utils";
+import { sanitizeErrorMessage } from "../utils";
+import { _ } from "../i18n";
 import { ARCH_STATUS_URL } from "../constants";
 import { useAdminPermission } from "../hooks/useAdminPermission";
 import { useMutationGate } from "../hooks/useMutationGate";
@@ -157,16 +158,16 @@ export function describeMirrorChanges(before: MirrorEntry[], after: MirrorEntry[
   const changes: string[] = [];
   for (const m of after) {
     const prev = byUrl.get(m.url);
-    if (!prev) changes.push(`Add ${m.url}${m.enabled ? "" : " (disabled)"}`);
-    else if (prev.enabled !== m.enabled) changes.push(`${m.enabled ? "Enable" : "Disable"} ${m.url}`);
-    else if ((prev.comment ?? "") !== (m.comment ?? "")) changes.push(`Change the comment on ${m.url}`);
+    if (!prev) changes.push(m.enabled ? _("Add {url}", { url: m.url }) : _("Add {url} (disabled)", { url: m.url }));
+    else if (prev.enabled !== m.enabled) changes.push(m.enabled ? _("Enable {url}", { url: m.url }) : _("Disable {url}", { url: m.url }));
+    else if ((prev.comment ?? "") !== (m.comment ?? "")) changes.push(_("Change the comment on {url}", { url: m.url }));
   }
   for (const m of before) {
-    if (!afterUrls.has(m.url)) changes.push(`Remove ${m.url}`);
+    if (!afterUrls.has(m.url)) changes.push(_("Remove {url}", { url: m.url }));
   }
   const keptBefore = before.filter(m => afterUrls.has(m.url));
   const moved = after.filter(m => byUrl.has(m.url)).filter((m, i) => keptBefore[i]?.url !== m.url).length;
-  if (moved > 0) changes.push(`Reorder ${plural(moved, "mirror")}`);
+  if (moved > 0) changes.push(moved === 1 ? _("Reorder 1 mirror") : _("Reorder {count} mirrors", { count: moved.toLocaleString() }));
   return changes;
 }
 
@@ -175,12 +176,12 @@ const mirrorModel: EntryModel<MirrorWithStatus> = {
   label: (m) => m.url,
   same: (a, b) => a.enabled === b.enabled && (a.comment ?? "") === (b.comment ?? ""),
   merge(base, draft, fresh) {
-    const conflict = (change: string) => `${change}: it changed since you started editing`;
+    const conflict = (change: string) => _("{change}: it changed since you started editing", { change });
     const skipped: string[] = [];
     const enabled = mergeField(base.enabled, draft.enabled, fresh.enabled);
-    if (enabled.conflict) skipped.push(conflict(`${draft.enabled ? "Enable" : "Disable"} ${draft.url}`));
+    if (enabled.conflict) skipped.push(conflict(draft.enabled ? _("Enable {url}", { url: draft.url }) : _("Disable {url}", { url: draft.url })));
     const comment = mergeField(base.comment, draft.comment, fresh.comment);
-    if (comment.conflict) skipped.push(conflict(`Change the comment on ${draft.url}`));
+    if (comment.conflict) skipped.push(conflict(_("Change the comment on {url}", { url: draft.url })));
     return {
       entry: { ...draft, ...fresh, enabled: enabled.value, comment: comment.value },
       skipped,
@@ -279,12 +280,12 @@ function getCacheAge(): number | null {
 
 function formatCacheAge(ms: number): string {
   const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return _("just now");
+  if (minutes < 60) return _("{minutes}m ago", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return _("{hours}h ago", { hours });
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return _("{days}d ago", { days });
 }
 
 function normalizeMirrorUrl(url: string): string {
@@ -324,7 +325,7 @@ export const ConfigFileText: React.FC<ConfigFileTextProps> = ({ path, isExpanded
       .then((content) => {
         if (cancelled) return;
         setText(content ?? "");
-        setReadError(content === null ? `${path} does not exist.` : null);
+        setReadError(content === null ? _("{path} does not exist.", { path }) : null);
       })
       .catch((ex: unknown) => {
         if (cancelled) return;
@@ -344,33 +345,33 @@ export const ConfigFileText: React.FC<ConfigFileTextProps> = ({ path, isExpanded
 
   return (
     <ExpandableSection
-      toggleText="View as text"
+      toggleText={_("View as text")}
       isExpanded={isExpanded}
       onToggle={(_event, expanded) => onToggle(expanded)}
       className="pf-v6-u-mt-md"
     >
       {isDirty && (
         <Content component={ContentVariants.p} className="pf-v6-u-mb-sm">
-          File on disk. Unsaved edits are not included.
+          {_("File on disk. Unsaved edits are not included.")}
         </Content>
       )}
       {readError ? (
         <Content component={ContentVariants.p}>{sanitizeErrorMessage(readError)}</Content>
       ) : text === null ? (
-        <Spinner size="md" aria-label={`Reading ${path}`} />
+        <Spinner size="md" aria-label={_("Reading {path}", { path })} />
       ) : (
         <CodeBlock
           actions={
             <CodeBlockAction>
               <ClipboardCopyButton
                 id={`${idBase}-copy`}
-                aria-label={`Copy ${path}`}
+                aria-label={_("Copy {path}", { path })}
                 onClick={handleCopy}
                 exitDelay={copied ? 1500 : 600}
                 variant="plain"
                 onTooltipHidden={() => setCopied(false)}
               >
-                {copied ? "Copied" : `Copy ${path}`}
+                {copied ? _("Copied") : _("Copy {path}", { path })}
               </ClipboardCopyButton>
             </CodeBlockAction>
           }
@@ -383,9 +384,8 @@ export const ConfigFileText: React.FC<ConfigFileTextProps> = ({ path, isExpanded
 };
 
 const HttpMirrorWarning: React.FC = () => (
-  <Alert variant="warning" isInline title="HTTP does not protect package database transfers" className="pf-v6-u-mt-md">
-    With DatabaseOptional, unsigned package databases can be changed or replayed by a network attacker to hide updates.
-    Use HTTPS when available.
+  <Alert variant="warning" isInline title={_("HTTP does not protect package database transfers")} className="pf-v6-u-mt-md">
+    {_("With DatabaseOptional, unsigned package databases can be changed or replayed by a network attacker to hide updates. Use HTTPS when available.")}
   </Alert>
 );
 
@@ -450,9 +450,9 @@ export const MirrorsView: React.FC = () => {
   const tableWrapRef = useRef<HTMLDivElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const permission = useAdminPermission();
-  const deleteBackupGate = useMutationGate("delete backups", { permission });
-  const saveGate = useMutationGate("save the mirrorlist", { permission });
-  const restoreGate = useMutationGate("restore the mirrorlist", { permission });
+  const deleteBackupGate = useMutationGate(_("delete backups"), { permission });
+  const saveGate = useMutationGate(_("save the mirrorlist"), { permission });
+  const restoreGate = useMutationGate(_("restore the mirrorlist"), { permission });
   const refreshTitleId = useId();
   const lockId = useId();
   const selectAllId = useId();
@@ -484,9 +484,9 @@ export const MirrorsView: React.FC = () => {
       setOperationWarnings(result.warnings ?? []);
       return { backupTimestamp: result.backup_timestamp, revision: result.revision };
     },
-    savedTitle: `Saved ${file}`,
-    notSavedAnnouncement: "Mirrorlist not saved",
-    changeSources: "reflector, or another program",
+    savedTitle: _("Saved {file}", { file }),
+    notSavedAnnouncement: _("Mirrorlist not saved"),
+    changeSources: _("reflector, or another program"),
     onWritten: () => refreshBackupList(),
   });
   const { applyRead, clear: clearEditor, readFailed, refreshFromOutside } = editor;
@@ -594,7 +594,7 @@ export const MirrorsView: React.FC = () => {
         setMirrors(prev => applyStatusToMirrors(prev, stale));
       } else {
         setNotice({
-          title: "Mirror status could not be fetched",
+          title: _("Mirror status could not be fetched"),
           message: ex instanceof Error ? ex.message : String(ex),
           details: ex instanceof BackendError ? ex.details : undefined,
           action: "status",
@@ -641,7 +641,10 @@ export const MirrorsView: React.FC = () => {
   const handleRestore = (timestamp: number) => {
     setRestoreTarget(null);
     const backup = backups.find(b => b.timestamp === timestamp);
-    return editor.restoreFrom(timestamp, backup ? `Restored ${file} from ${backup.date}` : `Restored ${file}`);
+    return editor.restoreFrom(
+      timestamp,
+      backup ? _("Restored {file} from {date}", { file, date: backup.date }) : _("Restored {file}", { file }),
+    );
   };
 
   const toggleBackupSelection = (timestamp: number) => {
@@ -659,9 +662,9 @@ export const MirrorsView: React.FC = () => {
   const someBackupsSelected = selectedBackups.size > 0 && selectedBackups.size < backups.length;
 
   const deleteLabel = (targets: number[]) => {
-    if (targets.length !== 1) return `Delete ${targets.length} backups`;
+    if (targets.length !== 1) return _("Delete {count} backups", { count: targets.length });
     const backup = backups.find(b => b.timestamp === targets[0]);
-    return backup ? `Delete backup from ${backup.date}` : "Delete 1 backup";
+    return backup ? _("Delete backup from {date}", { date: backup.date }) : _("Delete 1 backup");
   };
 
   const handleDeleteBackups = async (timestamps: number[]) => {
@@ -700,7 +703,7 @@ export const MirrorsView: React.FC = () => {
         },
         onError: (err, _code, details) => {
           setIsTesting(false);
-          setNotice({ title: "Mirror test failed", message: err, details, action: "test" });
+          setNotice({ title: _("Mirror test failed"), message: err, details, action: "test" });
           cancelRef.current = null;
         },
         timeout: 120,
@@ -729,26 +732,26 @@ export const MirrorsView: React.FC = () => {
 
   const pendingChanges = editor.pendingChanges;
   const hasChanges = editor.hasChanges;
-  const backupBlockedReason = editor.writing || deletingBackups ? `${file} is being written` : null;
+  const backupBlockedReason = editor.writing || deletingBackups ? _("{file} is being written", { file }) : null;
   const rankBlockedReason = isTesting
-    ? "Mirror test running"
+    ? _("Mirror test running")
     : isFetchingStatus
-      ? "Mirror status is being fetched"
+      ? _("Mirror status is being fetched")
       : lock;
   const saveBlockedReason = saveGate.blocked
-    ? saveGate.reason ?? "Saving is not available"
-    : !editor.revision ? "Reload the mirrorlist before saving"
+    ? saveGate.reason ?? _("Saving is not available")
+    : !editor.revision ? _("Reload the mirrorlist before saving")
     : enabledMirrorCount === 0
-      ? "Enable at least one mirror"
+      ? _("Enable at least one mirror")
       : null;
   const retestBlockedReason = isTesting
-    ? "A mirror test is already running"
+    ? _("A mirror test is already running")
     : isFetchingStatus
-      ? "Mirror status is being fetched"
+      ? _("Mirror status is being fetched")
       : state !== "ready"
-        ? "Mirrors are not loaded"
+        ? _("Mirrors are not loaded")
         : enabledMirrorCount === 0
-          ? "Enable at least one mirror to test"
+          ? _("Enable at least one mirror to test")
           : null;
 
   const clearMirrorFilters = () => {
@@ -1024,26 +1027,28 @@ export const MirrorsView: React.FC = () => {
     if (!row) return;
     moveFocusRef.current = null;
     const target = row.querySelector<HTMLElement>(`[data-move="${pending.control}"]:not(:disabled)`)
-      ?? row.querySelector<HTMLElement>('button[aria-label^="More actions for"]');
+      ?? row.querySelector<HTMLElement>(`button[aria-label^="${_("More actions for")}"]`);
     target?.focus();
   }, [pagedMirrors]);
 
   const rankPending = refreshLoading || rankRequestedKey !== currentRankKey;
   const rankStale = refreshPreview !== null && (rankPending || refreshPreviewKey !== currentRankKey);
-  const replaceBlockedReason = lock ?? (!editor.revision ? "Reload the mirrorlist before saving" : null) ?? (!refreshPreview
-    ? (refreshLoading ? "Ranking mirrors" : "No ranked list yet")
+  const replaceBlockedReason = lock ?? (!editor.revision ? _("Reload the mirrorlist before saving") : null) ?? (!refreshPreview
+    ? (refreshLoading ? _("Ranking mirrors") : _("No ranked list yet"))
     : rankPending
-      ? "Ranking with the new options"
+      ? _("Ranking with the new options")
       : rankStale
-        ? "The shown list does not match the options"
+        ? _("The shown list does not match the options")
         : refreshPreview.mirrors.length === 0
-          ? "The ranking found no mirrors"
+          ? _("The ranking found no mirrors")
           : null);
-  const changeCount = plural(pendingChanges.length, "unsaved change");
+  const changeCount = pendingChanges.length === 1
+    ? _("1 unsaved change")
+    : _("{count} unsaved changes", { count: pendingChanges.length });
 
   const rankOptionsForm = (
     <Form isHorizontal>
-      <FormGroup label="Number of mirrors" fieldId="refresh-count">
+      <FormGroup label={_("Number of mirrors")} fieldId="refresh-count">
         <NumberInput
           id="refresh-count"
           value={refreshCount}
@@ -1057,38 +1062,38 @@ export const MirrorsView: React.FC = () => {
           max={100}
         />
       </FormGroup>
-      <FormGroup label="Country" fieldId="refresh-country">
+      <FormGroup label={_("Country")} fieldId="refresh-country">
         <FormSelect
           id="refresh-country"
           value={refreshCountry}
           onChange={(_event, value) => setRefreshCountry(value)}
         >
-          <FormSelectOption value="" label="All countries" />
+          <FormSelectOption value="" label={_("All countries")} />
           {statusCountries.map(([code, name]) => (
             <FormSelectOption key={code} value={code} label={`${name} (${code})`} />
           ))}
         </FormSelect>
       </FormGroup>
-      <FormGroup label="Protocol" fieldId="refresh-protocol">
+      <FormGroup label={_("Protocol")} fieldId="refresh-protocol">
         <FormSelect
           id="refresh-protocol"
           value={refreshProtocol}
           onChange={(_event, value) => setRefreshProtocol(value as RefreshMirrorsProtocol)}
         >
-          <FormSelectOption value="https" label="HTTPS only" />
-          <FormSelectOption value="http" label="HTTP only" />
-          <FormSelectOption value="all" label="All protocols" />
+          <FormSelectOption value="https" label={_("HTTPS only")} />
+          <FormSelectOption value="http" label={_("HTTP only")} />
+          <FormSelectOption value="all" label={_("All protocols")} />
         </FormSelect>
       </FormGroup>
               {refreshProtocol !== "https" && <HttpMirrorWarning />}
       <FormGroup
-        label="Sort by"
+        label={_("Sort by")}
         fieldId="refresh-sort"
         labelHelp={
           <HelpPopover
-            label="sort criteria"
-            header="Sort criteria"
-            body="Score: composite quality (lower is better). Delay: seconds behind the master mirror. Age: time since last successful sync (newest first)."
+            label={_("sort criteria")}
+            header={_("Sort criteria")}
+            body={_("Score: composite quality (lower is better). Delay: seconds behind the master mirror. Age: time since last successful sync (newest first).")}
           />
         }
       >
@@ -1097,9 +1102,9 @@ export const MirrorsView: React.FC = () => {
           value={refreshSortBy}
           onChange={(_event, value) => setRefreshSortBy(value as RefreshMirrorsSortBy)}
         >
-          <FormSelectOption value="score" label="Mirror score (lower = better)" />
-          <FormSelectOption value="delay" label="Sync delay (lower = better)" />
-          <FormSelectOption value="age" label="Last sync time (newest first)" />
+          <FormSelectOption value="score" label={_("Mirror score (lower = better)")} />
+          <FormSelectOption value="delay" label={_("Sync delay (lower = better)")} />
+          <FormSelectOption value="age" label={_("Last sync time (newest first)")} />
         </FormSelect>
       </FormGroup>
     </Form>
@@ -1112,14 +1117,14 @@ export const MirrorsView: React.FC = () => {
       onClose={closeRefreshModal}
       aria-labelledby={refreshTitleId}
     >
-      <ModalHeader title="Rank mirrors" labelId={refreshTitleId} />
+      <ModalHeader title={_("Rank mirrors")} labelId={refreshTitleId} />
       <ModalBody>
         {replaceConfirm && (
           <Alert
             component="h2"
             variant="warning"
             isInline
-            title={`Replacing discards your ${changeCount}`}
+            title={_("Replacing discards your {changeCount}", { changeCount })}
             className="pf-v6-u-mb-md"
           >
             <ul>
@@ -1128,9 +1133,7 @@ export const MirrorsView: React.FC = () => {
           </Alert>
         )}
         <Content component={ContentVariants.p} className="pf-v6-u-mb-md">
-          Active, synced mirrors from the Arch Linux mirror status API, sorted by quality.
-          The ranked list below is what replaces /etc/pacman.d/mirrorlist; the current
-          file is backed up first.
+          {_("Active, synced mirrors from the Arch Linux mirror status API, sorted by quality. The ranked list below is what replaces /etc/pacman.d/mirrorlist; the current file is backed up first.")}
         </Content>
 
         {refreshError && (
@@ -1139,12 +1142,12 @@ export const MirrorsView: React.FC = () => {
               component="h2"
               variant="warning"
               isInline
-              title="Can't reach the Arch mirror status service"
+              title={_("Can't reach the Arch mirror status service")}
               className="pf-v6-u-mb-md"
-              actionLinks={<Button variant="link" isInline onClick={handleRefreshGenerate}>Rank again</Button>}
+              actionLinks={<Button variant="link" isInline onClick={handleRefreshGenerate}>{_("Rank again")}</Button>}
             >
-              The host may be offline. Check its network connection or the{" "}
-              <a href={ARCH_STATUS_URL} target="_blank" rel="noopener noreferrer">Arch Linux status page</a>.
+              {_("The host may be offline. Check its network connection or the")}{" "}
+              <a href={ARCH_STATUS_URL} target="_blank" rel="noopener noreferrer">{_("Arch Linux status page")}</a>.
               <ErrorDetails details={refreshErrorDetails} />
             </Alert>
           ) : (
@@ -1154,7 +1157,7 @@ export const MirrorsView: React.FC = () => {
               isInline
               title={sanitizeErrorMessage(refreshError)}
               className="pf-v6-u-mb-md"
-              actionLinks={<Button variant="link" isInline onClick={handleRefreshGenerate}>Rank again</Button>}
+              actionLinks={<Button variant="link" isInline onClick={handleRefreshGenerate}>{_("Rank again")}</Button>}
             >
               <ErrorDetails details={refreshErrorDetails} />
             </Alert>
@@ -1164,7 +1167,7 @@ export const MirrorsView: React.FC = () => {
         {!refreshPreview && refreshLoading && (
           <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }} className="pf-v6-u-py-md">
             <FlexItem><Spinner size="md" aria-hidden="true" /></FlexItem>
-            <FlexItem>Ranking mirrors…</FlexItem>
+            <FlexItem>{_("Ranking mirrors…")}</FlexItem>
           </Flex>
         )}
 
@@ -1173,39 +1176,39 @@ export const MirrorsView: React.FC = () => {
             <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }}>
               <FlexItem>
                 <Content component={ContentVariants.p}>
-                  <strong>{refreshPreview.total}</strong> mirrors found
-                  {refreshPreview.last_check && ` (status checked: ${refreshPreview.last_check})`}
+                  <strong>{refreshPreview.total}</strong> {_("mirrors found")}
+                  {refreshPreview.last_check && _(" (status checked: {lastCheck})", { lastCheck: refreshPreview.last_check })}
                   {" — "}
                   <span style={{ color: "var(--pf-t--global--color--status--success--default)" }}>
-                    +{refreshDiff.added.length} added
+                    +{_("{count} added", { count: refreshDiff.added.length })}
                   </span>
                   {", "}
                   <span style={{ color: "var(--pf-t--global--color--status--danger--default)" }}>
-                    &minus;{refreshDiff.removed.length} removed
+                    &minus;{_("{count} removed", { count: refreshDiff.removed.length })}
                   </span>
-                  {`, ${refreshDiff.kept.length} kept`}
+                  {", "}{_("{count} kept", { count: refreshDiff.kept.length })}
                 </Content>
               </FlexItem>
               {rankPending && (
                 <FlexItem>
                   <Spinner size="sm" aria-hidden="true" />{" "}
-                  <span>Ranking with the new options…</span>
+                  <span>{_("Ranking with the new options…")}</span>
                 </FlexItem>
               )}
             </Flex>
             <div
               role="region"
-              aria-label="Mirror changes"
+              aria-label={_("Mirror changes")}
               tabIndex={0}
               style={{ maxHeight: "300px", overflow: "auto", opacity: rankStale ? 0.5 : undefined }}
               className="pf-v6-u-mt-sm"
             >
-              <Table aria-label="Preview mirrors" variant="compact">
+              <Table aria-label={_("Preview mirrors")} variant="compact">
                 <Thead noWrap>
                   <Tr>
                     <Th width={10}></Th>
                     <Th>URL</Th>
-                    <Th width={20}>Country</Th>
+                    <Th width={20}>{_("Country")}</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
@@ -1219,7 +1222,7 @@ export const MirrorsView: React.FC = () => {
                           {m.url}
                         </span>
                       </Td>
-                      <Td dataLabel="Country">{m.comment || "-"}</Td>
+                      <Td dataLabel={_("Country")}>{m.comment || "-"}</Td>
                     </Tr>
                   ))}
                   {refreshDiff.removed.map((m) => (
@@ -1232,7 +1235,7 @@ export const MirrorsView: React.FC = () => {
                           {m.url}
                         </span>
                       </Td>
-                      <Td dataLabel="Country">{m.comment || "-"}</Td>
+                      <Td dataLabel={_("Country")}>{m.comment || "-"}</Td>
                     </Tr>
                   ))}
                   {refreshDiff.kept.map((m) => (
@@ -1243,7 +1246,7 @@ export const MirrorsView: React.FC = () => {
                           {m.url}
                         </span>
                       </Td>
-                      <Td dataLabel="Country">{m.comment || "-"}</Td>
+                      <Td dataLabel={_("Country")}>{m.comment || "-"}</Td>
                     </Tr>
                   ))}
                 </Tbody>
@@ -1254,8 +1257,10 @@ export const MirrorsView: React.FC = () => {
 
         <ExpandableSection
           toggleText={refreshPreview
-            ? `Ranking options (${plural(refreshPreview.total, "mirror")} found)`
-            : "Ranking options"}
+            ? (refreshPreview.total === 1
+              ? _("Ranking options (1 mirror found)")
+              : _("Ranking options ({count} mirrors found)", { count: refreshPreview.total }))
+            : _("Ranking options")}
           isExpanded={rankOptionsExpanded}
           onToggle={(_event, expanded) => setRankOptionsExpanded(expanded)}
           className="pf-v6-u-mt-lg"
@@ -1274,10 +1279,10 @@ export const MirrorsView: React.FC = () => {
               variant="danger"
               onClick={handleRankReplace}
             >
-              {`Discard ${changeCount} and replace`}
+              {_("Discard {changeCount} and replace", { changeCount })}
             </GatedButton>
             <Button key="keep" variant="link" onClick={handleKeepChanges}>
-              Keep my changes
+              {_("Keep my changes")}
             </Button>
           </>
         ) : (
@@ -1291,8 +1296,10 @@ export const MirrorsView: React.FC = () => {
               onClick={handleRankReplace}
             >
               {refreshPreview
-                ? `Replace mirrorlist (${plural(refreshPreview.mirrors.length, "mirror")})`
-                : "Replace mirrorlist"}
+                ? (refreshPreview.mirrors.length === 1
+                  ? _("Replace mirrorlist (1 mirror)")
+                  : _("Replace mirrorlist ({count} mirrors)", { count: refreshPreview.mirrors.length }))
+                : _("Replace mirrorlist")}
             </GatedButton>
             <Button
               key="edit"
@@ -1300,10 +1307,10 @@ export const MirrorsView: React.FC = () => {
               onClick={handleRefreshApply}
               isDisabled={!refreshPreview || rankPending}
             >
-              Edit before saving
+              {_("Edit before saving")}
             </Button>
             <Button key="cancel" variant="link" onClick={closeRefreshModal}>
-              Cancel
+              {_("Cancel")}
             </Button>
           </>
         )}
@@ -1317,7 +1324,7 @@ export const MirrorsView: React.FC = () => {
       <ConfigWriteAlerts
         editor={editor}
         fileLabel="mirrorlist"
-        notSavedTitle="Mirrorlist not saved"
+        notSavedTitle={_("Mirrorlist not saved")}
         saveBlockedReason={saveBlockedReason}
         restoreGate={restoreGate}
       />
@@ -1328,8 +1335,8 @@ export const MirrorsView: React.FC = () => {
     return (
       <Card>
         <CardBody>
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading mirrors">
-            <EmptyStateBody>Reading mirrorlist configuration…</EmptyStateBody>
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading mirrors")}>
+            <EmptyStateBody>{_("Reading mirrorlist configuration…")}</EmptyStateBody>
           </EmptyState>
         </CardBody>
       </Card>
@@ -1338,7 +1345,7 @@ export const MirrorsView: React.FC = () => {
 
   const rankButton = (
     <Button variant="primary" icon={<SyncAltIcon />} onClick={handleOpenRefreshModal}>
-      Rank mirrors from Arch status
+      {_("Rank mirrors from Arch status")}
     </Button>
   );
 
@@ -1347,7 +1354,7 @@ export const MirrorsView: React.FC = () => {
       <Card>
         <CardBody>
           <LoadErrorState
-            what="mirrors"
+            what={_("mirrors")}
             error={error} details={errorDetails}
             code={loadErrorCode}
             onRetry={() => loadMirrors()}
@@ -1365,15 +1372,15 @@ export const MirrorsView: React.FC = () => {
       <Card>
         <CardBody>
           {writeAlerts}
-          <EmptyState headingLevel="h2" icon={GlobeIcon} titleText="No mirrors found">
+          <EmptyState headingLevel="h2" icon={GlobeIcon} titleText={_("No mirrors found")}>
             <EmptyStateBody>
-              The mirrorlist at {mirrorData?.path || "/etc/pacman.d/mirrorlist"} contains no mirrors.
+              {_("The mirrorlist at {path} contains no mirrors.", { path: mirrorData?.path || "/etc/pacman.d/mirrorlist" })}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 {rankButton}
                 <Button variant="secondary" onClick={() => loadMirrors()}>
-                  Check again
+                  {_("Check again")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -1386,7 +1393,7 @@ export const MirrorsView: React.FC = () => {
 
   const sorted = activeSortIndex !== null;
 
-  const moveBlockedReason = lock ?? (sorted && "Clear the sort to reorder");
+  const moveBlockedReason = lock ?? (sorted && _("Clear the sort to reorder"));
 
   const moveButton = (control: "up" | "down", label: string, icon: React.ReactNode, url: string, atEdge: boolean) => (
     <GatedButton
@@ -1421,11 +1428,11 @@ export const MirrorsView: React.FC = () => {
         <Alert
           variant="info"
           isInline
-          title="No mirror is enabled."
+          title={_("No mirror is enabled.")}
           className="pf-v6-u-mb-md"
-          actionLinks={rankAction("link", "Rank mirrors")}
+          actionLinks={rankAction("link", _("Rank mirrors"))}
         >
-          pacman cannot download packages until a mirror is enabled and saved.
+          {_("pacman cannot download packages until a mirror is enabled and saved.")}
         </Alert>
       )}
       {notice && (
@@ -1437,11 +1444,11 @@ export const MirrorsView: React.FC = () => {
           actionClose={<AlertActionCloseButton title={notice.title} onClose={() => setNotice(null)} />}
           actionLinks={notice.action === "status" ? (
             <GatedButton disabledReason={retestBlockedReason} variant="link" isInline onClick={() => { setNotice(null); handleFetchStatus(true); }}>
-              Try again
+              {_("Try again")}
             </GatedButton>
           ) : (
             <GatedButton disabledReason={retestBlockedReason} variant="link" isInline onClick={handleRetest}>
-              Test mirrors again
+              {_("Test mirrors again")}
             </GatedButton>
           )}
         >
@@ -1456,14 +1463,14 @@ export const MirrorsView: React.FC = () => {
           customIcon={<Spinner size="sm" />}
           title={
             isFetchingStatus
-              ? "Fetching mirror status…"
+              ? _("Fetching mirror status…")
               : testProgress
-                ? `Testing mirrors (${testProgress.current}/${testProgress.total})…`
-                : "Starting mirror tests…"
+                ? _("Testing mirrors ({current}/{total})…", { current: testProgress.current, total: testProgress.total })
+                : _("Starting mirror tests…")
           }
           actionLinks={
             isTesting
-              ? <Button variant="link" isInline onClick={handleCancel}>Cancel</Button>
+              ? <Button variant="link" isInline onClick={handleCancel}>{_("Cancel")}</Button>
               : undefined
           }
         />
@@ -1472,14 +1479,14 @@ export const MirrorsView: React.FC = () => {
         <CardBody>
           <Flex spaceItems={{ default: "spaceItemsLg" }}>
             <FlexItem>
-              <StatBox label="Total" value={(mirrors.length).toLocaleString()} />
+              <StatBox label={_("Total")} value={(mirrors.length).toLocaleString()} />
             </FlexItem>
             <FlexItem>
-              <StatBox label="Enabled" value={(mirrors.filter(m => m.enabled).length).toLocaleString()} color="success" />
+              <StatBox label={_("Enabled")} value={(mirrors.filter(m => m.enabled).length).toLocaleString()} color="success" />
             </FlexItem>
             {mirrorData?.last_modified && (
               <FlexItem>
-                <StatBox label="Last modified" value={<TimeAgo timestamp={mirrorData.last_modified} />} />
+                <StatBox label={_("Last modified")} value={<TimeAgo timestamp={mirrorData.last_modified} />} />
               </FlexItem>
             )}
           </Flex>
@@ -1492,11 +1499,11 @@ export const MirrorsView: React.FC = () => {
             <ToolbarItem>
               <div ref={searchWrapRef}>
               <SearchInput
-                placeholder="Search mirrors…"
+                placeholder={_("Search mirrors…")}
                 value={searchFilter}
                 onChange={(_event: React.SyntheticEvent, value: string) => setSearchFilter(value)}
                 onClear={() => setSearchFilter("")}
-                aria-label="Search mirrors"
+                aria-label={_("Search mirrors")}
               />
               </div>
             </ToolbarItem>
@@ -1510,7 +1517,7 @@ export const MirrorsView: React.FC = () => {
                       isExpanded={countryFilterOpen}
                       style={{ minWidth: "150px" }}
                     >
-                      {countryFilter === "all" ? "All countries" : countryFilter}
+                      {countryFilter === "all" ? _("All countries") : countryFilter}
                     </MenuToggle>
                   )}
                   onSelect={(_event, value) => {
@@ -1522,7 +1529,7 @@ export const MirrorsView: React.FC = () => {
                   onOpenChange={setCountryFilterOpen}
                 >
                   <SelectList>
-                    <SelectOption value="all">All countries</SelectOption>
+                    <SelectOption value="all">{_("All countries")}</SelectOption>
                     {countries.map(country => (
                       <SelectOption key={country} value={country}>
                         {country}
@@ -1533,38 +1540,38 @@ export const MirrorsView: React.FC = () => {
               </ToolbarItem>
             )}
             <ToolbarItem>
-              {rankAction("secondary", "Rank mirrors")}{" "}
+              {rankAction("secondary", _("Rank mirrors"))}{" "}
               <HelpPopover
-                label="ranking mirrors"
-                body="Generate a ranked mirrorlist from the Arch status API. You'll see the ranked list before it replaces /etc/pacman.d/mirrorlist."
+                label={_("ranking mirrors")}
+                body={_("Generate a ranked mirrorlist from the Arch status API. You'll see the ranked list before it replaces /etc/pacman.d/mirrorlist.")}
               />
             </ToolbarItem>
             <ToolbarItem>
               <Tooltip
-                content={retestBlockedReason ?? "Fetch fresh mirror status from archlinux.org and measure latency to each enabled mirror."}
+                content={retestBlockedReason ?? _("Fetch fresh mirror status from archlinux.org and measure latency to each enabled mirror.")}
               >
                 <Button
                   variant="secondary"
                   onClick={handleRetest}
                   isAriaDisabled={retestBlockedReason !== null}
                 >
-                  Test mirrors again
+                  {_("Test mirrors again")}
                 </Button>
               </Tooltip>
             </ToolbarItem>
             {sorted && (
               <ToolbarItem>
-                <Button variant="link" onClick={handleClearSort}>Clear sort</Button>
+                <Button variant="link" onClick={handleClearSort}>{_("Clear sort")}</Button>
               </ToolbarItem>
             )}
             <ToolbarItem>
               <GatedButton
-                disabledReason={saveBlockedReason ?? lock ?? (!hasChanges && "No changes to save")}
+                disabledReason={saveBlockedReason ?? lock ?? (!hasChanges && _("No changes to save"))}
                 variant="primary"
                 onClick={handleSave}
                 isLoading={editor.saving}
               >
-                Save changes
+                {_("Save changes")}
               </GatedButton>
             </ToolbarItem>
           </ToolbarContent>
@@ -1574,43 +1581,43 @@ export const MirrorsView: React.FC = () => {
         <ConfigPendingChanges
           editor={editor}
           renderText={() => mirrorlistText(mirrors)}
-          textCaption="Server lines as they will be written below the generated header."
+          textCaption={_("Server lines as they will be written below the generated header.")}
           onDiscard={handleDiscard}
         />
 
         <div ref={tableWrapRef}>
-        <Table aria-label="Mirror list" variant="compact">
+        <Table aria-label={_("Mirror list")} variant="compact">
           <Thead noWrap>
             <Tr>
-              <Th sort={getSortParams(0)} width={10}>Enabled</Th>
+              <Th sort={getSortParams(0)} width={10}>{_("Enabled")}</Th>
               <Th sort={getSortParams(1)}>URL</Th>
-              <Th sort={getSortParams(2)} width={15}>Country</Th>
+              <Th sort={getSortParams(2)} width={15}>{_("Country")}</Th>
               <Th
                 sort={getSortParams(3)}
                 width={10}
-                info={helpInfo("latency", "Round-trip time from this machine to the mirror, in milliseconds. Affects download start time but not throughput.")}
+                info={helpInfo(_("latency"), _("Round-trip time from this machine to the mirror, in milliseconds. Affects download start time but not throughput."))}
               >
-                Latency
+                {_("Latency")}
               </Th>
               <Th
                 sort={getSortParams(4)}
                 width={10}
-                info={helpInfo("mirror score", "Quality metric from the Arch mirror status API. Lower is better. Combines sync delay, completion ratio, and standard deviation of recent checks.", "Mirror score")}
+                info={helpInfo(_("mirror score"), _("Quality metric from the Arch mirror status API. Lower is better. Combines sync delay, completion ratio, and standard deviation of recent checks."), _("Mirror score"))}
               >
-                Score
+                {_("Score")}
               </Th>
-              <Th width={10}>Actions</Th>
+              <Th width={10}>{_("Actions")}</Th>
             </Tr>
           </Thead>
           <Tbody>
             {sortedMirrors.length === 0 && (
               <Tr>
                 <Td colSpan={6}>
-                  <EmptyState headingLevel="h3" titleText="No mirrors match" variant="sm">
-                    <EmptyStateBody>No mirror in the list matches the current search.</EmptyStateBody>
+                  <EmptyState headingLevel="h3" titleText={_("No mirrors match")} variant="sm">
+                    <EmptyStateBody>{_("No mirror in the list matches the current search.")}</EmptyStateBody>
                     <EmptyStateFooter>
                       <EmptyStateActions>
-                        <Button variant="link" onClick={clearMirrorFilters}>Clear search</Button>
+                        <Button variant="link" onClick={clearMirrorFilters}>{_("Clear search")}</Button>
                       </EmptyStateActions>
                     </EmptyStateFooter>
                   </EmptyState>
@@ -1621,12 +1628,12 @@ export const MirrorsView: React.FC = () => {
               const actualIndex = mirrorIndexMap.get(mirror.url) ?? -1;
               return (
                   <Tr key={`mirror-${mirror.url}`} data-mirror-url={mirror.url}>
-                    <Td dataLabel="Enabled">
+                    <Td dataLabel={_("Enabled")}>
                       <Switch
                         id={`switch-${actualIndex}`}
                         isChecked={mirror.enabled}
                         onChange={() => handleToggleEnabled(mirror.url)}
-                        aria-label={`Enable mirror ${mirror.url}`}
+                        aria-label={_("Enable mirror {url}", { url: mirror.url })}
                         {...lockProps}
                       />
                     </Td>
@@ -1653,13 +1660,13 @@ export const MirrorsView: React.FC = () => {
                             </FlexItem>
                             {editor.isEdited(mirror) && (
                               <>
-                                <FlexItem><Label isCompact color="blue">Edited</Label></FlexItem>
+                                <FlexItem><Label isCompact color="blue">{_("Edited")}</Label></FlexItem>
                                 <FlexItem>
                                   <GatedButton
                                     disabledReason={lock}
                                     variant="plain"
                                     size="sm"
-                                    aria-label={`Revert changes to ${mirror.url}`}
+                                    aria-label={_("Revert changes to {url}", { url: mirror.url })}
                                     onClick={() => editor.revert(mirror.url)}
                                   >
                                     <UndoIcon />
@@ -1676,7 +1683,7 @@ export const MirrorsView: React.FC = () => {
                         </FlexItem>
                       </Flex>
                     </Td>
-                    <Td dataLabel="Country">
+                    <Td dataLabel={_("Country")}>
                       {mirror.status?.country || "-"}
                       {mirror.status?.country_code && (
                         <span style={{ marginLeft: "0.5rem", color: "var(--pf-t--global--text--color--subtle)" }}>
@@ -1684,25 +1691,25 @@ export const MirrorsView: React.FC = () => {
                         </span>
                       )}
                     </Td>
-                    <Td dataLabel="Latency">
+                    <Td dataLabel={_("Latency")}>
                       {mirror.testResult?.latency_ms !== undefined && mirror.testResult?.latency_ms !== null
-                        ? `${mirror.testResult.latency_ms}ms`
+                        ? _("{ms}ms", { ms: mirror.testResult.latency_ms })
                         : isTesting && mirror.enabled && !mirror.testResult
                           ? <Spinner size="sm" />
                           : "-"}
                     </Td>
-                    <Td dataLabel="Score">
+                    <Td dataLabel={_("Score")}>
                       {mirror.status?.score !== undefined && mirror.status?.score !== null
                         ? mirror.status.score.toFixed(2)
                         : "-"}
                     </Td>
-                    <Td dataLabel="Actions">
+                    <Td dataLabel={_("Actions")}>
                       <Flex spaceItems={{ default: "spaceItemsXs" }}>
                         <FlexItem>
-                          {moveButton("up", "Move up", <ArrowUpIcon />, mirror.url, actualIndex === 0)}
+                          {moveButton("up", _("Move up"), <ArrowUpIcon />, mirror.url, actualIndex === 0)}
                         </FlexItem>
                         <FlexItem>
-                          {moveButton("down", "Move down", <ArrowDownIcon />, mirror.url, actualIndex === mirrors.length - 1)}
+                          {moveButton("down", _("Move down"), <ArrowDownIcon />, mirror.url, actualIndex === mirrors.length - 1)}
                         </FlexItem>
                         <FlexItem>
                           <Dropdown
@@ -1711,7 +1718,7 @@ export const MirrorsView: React.FC = () => {
                             onSelect={() => setOpenKebab(null)}
                             popperProps={{ position: "right" }}
                             toggle={kebabToggle(
-                              `More actions for ${mirror.url}`,
+                              _("More actions for {url}", { url: mirror.url }),
                               openKebab === mirror.url,
                               () => setOpenKebab(openKebab === mirror.url ? null : mirror.url),
                             )}
@@ -1722,14 +1729,14 @@ export const MirrorsView: React.FC = () => {
                                 isDisabled={!moveBlockedReason && actualIndex === 0}
                                 onClick={() => moveMirror(mirror.url, "top", "menu")}
                               >
-                                Move to top
+                                {_("Move to top")}
                               </GatedDropdownItem>
                               <GatedDropdownItem
                                 disabledReason={moveBlockedReason}
                                 isDisabled={!moveBlockedReason && actualIndex === mirrors.length - 1}
                                 onClick={() => moveMirror(mirror.url, "bottom", "menu")}
                               >
-                                Move to bottom
+                                {_("Move to bottom")}
                               </GatedDropdownItem>
                             </DropdownList>
                           </Dropdown>
@@ -1753,7 +1760,7 @@ export const MirrorsView: React.FC = () => {
         )}
 
         <ExpandableSection
-          toggleText={backupsExpanded ? "Hide backup history" : "Backup history"}
+          toggleText={backupsExpanded ? _("Hide backup history") : _("Backup history")}
           onToggle={handleBackupsToggle}
           isExpanded={backupsExpanded}
           className="pf-v6-u-mt-lg"
@@ -1761,27 +1768,27 @@ export const MirrorsView: React.FC = () => {
           {backupsLoading ? (
             <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }} className="pf-v6-u-py-md">
               <FlexItem><Spinner size="md" /></FlexItem>
-              <FlexItem>Loading backups…</FlexItem>
+              <FlexItem>{_("Loading backups…")}</FlexItem>
             </Flex>
           ) : backupsError ? (
             <Alert
               variant="danger"
               isInline
               isPlain
-              title="Backups could not be listed"
+              title={_("Backups could not be listed")}
               className="pf-v6-u-py-md"
-              actionLinks={<AlertActionLink onClick={loadBackups}>Try again</AlertActionLink>}
+              actionLinks={<AlertActionLink onClick={loadBackups}>{_("Try again")}</AlertActionLink>}
             >
               {sanitizeErrorMessage(backupsError)}<ErrorDetails details={backupErrorDetails} />
             </Alert>
           ) : backups.length === 0 ? (
             <Content component={ContentVariants.p} className="pf-v6-u-py-md" style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
-              No backups found. Backups are created automatically when saving the mirrorlist.
+              {_("No backups found. Backups are created automatically when saving the mirrorlist.")}
             </Content>
           ) : (
             <>
             {deleteError && (
-              <Alert variant="danger" isInline isPlain title="Backups not deleted" className="pf-v6-u-mb-sm">
+              <Alert variant="danger" isInline isPlain title={_("Backups not deleted")} className="pf-v6-u-mb-sm">
                 {sanitizeErrorMessage(deleteError)}
               </Alert>
             )}
@@ -1789,67 +1796,69 @@ export const MirrorsView: React.FC = () => {
               <FlexItem>
                 <GatedButton
                   gate={deleteBackupGate}
-                  disabledReason={backupBlockedReason ?? (selectedBackups.size === 0 && "Select at least one backup")}
+                  disabledReason={backupBlockedReason ?? (selectedBackups.size === 0 && _("Select at least one backup"))}
                   variant="danger"
                   size="sm"
                   icon={<TrashIcon />}
                   onClick={() => setDeleteTargets(Array.from(selectedBackups))}
                   isLoading={deletingBackups}
                 >
-                  Delete {selectedBackups.size > 0 ? `(${selectedBackups.size})` : "selected"}
+                  {selectedBackups.size > 0
+                    ? _("Delete ({count})", { count: selectedBackups.size })
+                    : _("Delete selected")}
                 </GatedButton>
               </FlexItem>
             </Flex>
-            <Table aria-label="Mirrorlist backups" variant="compact">
+            <Table aria-label={_("Mirrorlist backups")} variant="compact">
               <Thead noWrap>
                 <Tr>
-                  <Th screenReaderText="Select">
+                  <Th screenReaderText={_("Select")}>
                     <Checkbox
                       id={selectAllId}
                       isChecked={allBackupsSelected ? true : someBackupsSelected ? null : false}
                       onChange={(_event, checked) => checked ? selectAllBackups() : deselectAllBackups()}
-                      aria-label="Select all backups"
+                      aria-label={_("Select all backups")}
                     />
                   </Th>
-                  <Th>Date</Th>
-                  <Th>Mirrors</Th>
-                  <Th>Origin</Th>
-                  <Th>Size</Th>
-                  <Th width={15} screenReaderText="Actions" />
+                  <Th>{_("Date")}</Th>
+                  <Th>{_("Mirrors")}</Th>
+                  <Th>{_("Origin")}</Th>
+                  <Th>{_("Size")}</Th>
+                  <Th width={15} screenReaderText={_("Actions")} />
                 </Tr>
               </Thead>
               <Tbody>
                 {backups.map((backup) => (
                   <Tr key={backup.timestamp}>
                     <RowSelectCell
-                      label={`Select backup from ${backup.date}`}
+                      label={_("Select backup from {date}", { date: backup.date })}
                       isSelected={selectedBackups.has(backup.timestamp)}
                       onSelect={() => toggleBackupSelection(backup.timestamp)}
                     />
-                    <Td dataLabel="Date">
+                    <Td dataLabel={_("Date")}>
                       <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }}>
                         <FlexItem><HistoryIcon /></FlexItem>
                         <FlexItem><TimeAgo timestamp={backup.timestamp} /></FlexItem>
                       </Flex>
                     </Td>
-                    <Td dataLabel="Mirrors">
-                      {backup.enabled_count} enabled / {backup.total_count} total
+                    <Td dataLabel={_("Mirrors")}>
+                      {_("{enabled} enabled / {total} total", { enabled: backup.enabled_count, total: backup.total_count })}
                     </Td>
-                    <Td dataLabel="Origin">
+                    <Td dataLabel={_("Origin")}>
                       <Label isCompact color={backup.source === "manual" ? "blue" : "grey"}>
-                        {backup.source === "manual" ? "Manual" : "Automatic"}
+                        {backup.source === "manual" ? _("Manual") : _("Automatic")}
                       </Label>{" "}
                       <HelpPopover
-                        label={`${backup.source === "manual" ? "manual" : "automatic"} backups`}
+                        label={backup.source === "manual" ? _("manual backups") : _("automatic backups")}
                         body={
                           backup.source === "manual"
-                            ? "Taken when you saved. Kept ahead of automatic ones when old backups are pruned."
-                            : "Taken automatically before a restore. Pruned first."
+                            ? _("Taken when you saved. Kept ahead of automatic ones when old backups are pruned.")
+                            : _("Taken automatically before a restore. Pruned first.")
                         }
                       />
                     </Td>
-                    <Td dataLabel="Size">{formatSize(backup.size)}</Td>
-                    <Td dataLabel="Actions">
+                    <Td dataLabel={_("Size")}>{formatSize(backup.size)}</Td>
+                    <Td dataLabel={_("Actions")}>
                       <Flex spaceItems={{ default: "spaceItemsSm" }} flexWrap={{ default: "nowrap" }}>
                         <FlexItem>
                           <GatedButton
@@ -1860,7 +1869,7 @@ export const MirrorsView: React.FC = () => {
                             onClick={() => hasChanges ? setRestoreTarget(backup.timestamp) : handleRestore(backup.timestamp)}
                             isLoading={editor.restoring === backup.timestamp}
                           >
-                            Restore
+                            {_("Restore")}
                           </GatedButton>
                         </FlexItem>
                         <FlexItem>
@@ -1868,7 +1877,7 @@ export const MirrorsView: React.FC = () => {
                             gate={deleteBackupGate}
                             disabledReason={backupBlockedReason}
                             variant="plain"
-                            aria-label={`Delete backup from ${backup.date}`}
+                            aria-label={_("Delete backup from {date}", { date: backup.date })}
                             onClick={() => setDeleteTargets([backup.timestamp])}
                           >
                             <TrashIcon />
@@ -1894,9 +1903,9 @@ export const MirrorsView: React.FC = () => {
 
         {statusData && (
           <div className="pf-v6-u-mt-md" style={{ fontSize: "0.75rem", color: "var(--pf-t--global--text--color--subtle)" }}>
-            Mirror status from archlinux.org: {statusData.last_check || "Unknown"}
-            {getCacheAge() !== null && ` (cached ${formatCacheAge(getCacheAge()!)})`}
-            {statusStale && " - couldn't refresh, may be outdated"}
+            {_("Mirror status from archlinux.org: {lastCheck}", { lastCheck: statusData.last_check || _("Unknown") })}
+            {getCacheAge() !== null && _(" (cached {age})", { age: formatCacheAge(getCacheAge()!) })}
+            {statusStale && _(" - couldn't refresh, may be outdated")}
           </div>
         )}
       </CardBody>
@@ -1905,7 +1914,7 @@ export const MirrorsView: React.FC = () => {
 
       <ConfirmModal
         isOpen={deleteTargets !== null}
-        title={deleteTargets?.length === 1 ? "Delete mirrorlist backup?" : "Delete mirrorlist backups?"}
+        title={deleteTargets?.length === 1 ? _("Delete mirrorlist backup?") : _("Delete mirrorlist backups?")}
         severity="warning"
         commitVariant="danger"
         commitLabel={deleteLabel(deleteTargets ?? [])}
@@ -1913,8 +1922,8 @@ export const MirrorsView: React.FC = () => {
         onConfirm={() => deleteTargets !== null && handleDeleteBackups(deleteTargets)}
         onClose={() => setDeleteTargets(null)}
       >
-        A deleted backup cannot be restored or recovered. The current
-        <code> {file}</code> is not changed.
+        {_("A deleted backup cannot be restored or recovered. The current")}
+        <code> {file}</code> {_("is not changed.")}
       </ConfirmModal>
 
       <RestoreGuardModal

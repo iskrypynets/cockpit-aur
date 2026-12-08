@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { Td } from "@patternfly/react-table";
+import { _ } from "../i18n";
 
 interface RowSelectCellProps {
   label: string;
@@ -20,7 +21,7 @@ export const RowSelectCell: React.FC<RowSelectCellProps> = ({ label, isSelected,
   return (
     <Td
       className="pf-v6-c-table__check"
-      dataLabel="Select"
+      dataLabel={_("Select")}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={stopRowActivation}
     >

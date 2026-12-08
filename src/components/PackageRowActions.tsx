@@ -22,6 +22,7 @@ import { rememberRow, restoreRowFocus, type RowMemo } from "../rowFocus";
 import { mutationGate, useActiveTransaction, type MutationGate } from "../hooks/useMutationGate";
 import { useDowngrade } from "../contexts/DowngradeContext";
 import { useNavigation } from "../contexts/NavigationContext";
+import { _ } from "../i18n";
 import { ignoreNotice } from "../utils";
 import { ErrorDetails } from "./ErrorDetails";
 import { toLoadFailure, type LoadFailure } from "./LoadErrorState";
@@ -63,13 +64,13 @@ type ReasonChangeHandler = (name: string, reason: InstallReason) => void;
 
 const RowActionsContext = createContext<RowActionsHost | null>(null);
 
-const KEBAB_SELECTOR = 'button[aria-label^="Actions for "]';
+const kebabSelector = () => `button[aria-label^="${_("Actions for {name}", { name: "" })}"]`;
 
 async function changeIgnore(name: string, ignore: boolean, isUndo: boolean, push: (toast: Omit<Toast, "id">) => void) {
   try {
     await (ignore ? addIgnoredPackage(name) : removeIgnoredPackage(name));
   } catch (err) {
-    push({ variant: "danger", title: ignore ? `Could not ignore ${name}` : `Could not unignore ${name}`, failure: toLoadFailure(err) });
+    push({ variant: "danger", title: ignore ? _("Could not ignore {name}", { name }) : _("Could not unignore {name}", { name }), failure: toLoadFailure(err) });
     return;
   }
   push({
@@ -90,7 +91,7 @@ async function changeReason(
   try {
     result = await setInstallReason(name, reason);
   } catch (err) {
-    push({ variant: "danger", title: `Could not change the install reason of ${name}`, failure: toLoadFailure(err) });
+    push({ variant: "danger", title: _("Could not change the install reason of {name}", { name }), failure: toLoadFailure(err) });
     return;
   }
   const next = result.reason === "dependency" ? await getPackageInfo(name).catch(() => null) : null;
@@ -99,8 +100,8 @@ async function changeReason(
   onChanged?.(name, result.reason);
   push({
     variant: "success",
-    title: `${name} is now marked as ${reasonPhrase(result.reason)}`,
-    body: orphan ? "Nothing requires it, so it is now an orphan." : undefined,
+    title: _("{name} is now marked as {reason}", { name, reason: reasonPhrase(result.reason) }),
+    body: orphan ? _("Nothing requires it, so it is now an orphan.") : undefined,
     undo: isUndo ? undefined : () => void changeReason(name, previous, true, push, onChanged),
   });
 }
@@ -111,7 +112,7 @@ const TOAST_TIMEOUT_MS = 8000;
 export const PackageRowActionsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const permission = useAdminPermission();
   const transaction = useActiveTransaction();
-  const undoGate = mutationGate("undo this package change", permission, transaction);
+  const undoGate = mutationGate(_("undo this package change"), permission, transaction);
   const announce = useAnnounce();
   const [dialog, setDialog] = useState<RowDialog | null>(null);
   const rowMemo = useRef<RowMemo | null>(null);
@@ -131,7 +132,7 @@ export const PackageRowActionsProvider: React.FC<{ children: React.ReactNode }> 
     permission,
     openDialog: (next, anchor) => setDialog((current) => {
       if (current) return current;
-      rowMemo.current = anchor && rememberRow(anchor, KEBAB_SELECTOR, "aria-label");
+      rowMemo.current = anchor && rememberRow(anchor, kebabSelector(), "aria-label");
       return next;
     }),
     changeIgnore: (name, ignore) => void changeIgnore(name, ignore, false, push),
@@ -145,7 +146,7 @@ export const PackageRowActionsProvider: React.FC<{ children: React.ReactNode }> 
     rowMemo.current = null;
     setDialog(null);
     cancelRestore.current();
-    if (memo) cancelRestore.current = restoreRowFocus(memo, () => announce(`${name} is no longer in the list`));
+    if (memo) cancelRestore.current = restoreRowFocus(memo, () => announce(_("{name} is no longer in the list", { name: name ?? "" })));
   };
 
   return (
@@ -171,7 +172,7 @@ export const PackageRowActionsProvider: React.FC<{ children: React.ReactNode }> 
             onTimeout={() => closeToast(t.id)}
             actionClose={<AlertActionCloseButton onClose={() => closeToast(t.id)} />}
             actionLinks={t.undo && (
-              <UndoLink label="Undo" reason={undoGate.reason} onClick={() => { closeToast(t.id); t.undo?.(); }} />
+              <UndoLink label={_("Undo")} reason={undoGate.reason} onClick={() => { closeToast(t.id); t.undo?.(); }} />
             )}
           >
             {t.failure?.message ?? t.body}
@@ -286,7 +287,7 @@ const RowActionItems: React.FC<PackageRowActionsProps & { host: RowActionsHost; 
       (error) => {
         if (cancelled) return;
         setLocalRead({ key: localKey, error: toLoadFailure(error) });
-        host.reportError(`Could not read ${name}`, error);
+        host.reportError(_("Could not read {name}", { name }), error);
       },
     );
     return () => {
@@ -352,7 +353,7 @@ const RowActionItems: React.FC<PackageRowActionsProps & { host: RowActionsHost; 
   });
   return <PackageVerbMenuItems verbs={localError ? verbs.map((verb) => verb.group === "view" ? verb : {
     ...verb,
-    disabledReason: `Could not read ${name}: ${localError.message}`,
+    disabledReason: _("Could not read {name}: {message}", { name, message: localError.message }),
     pending: false,
   }) : verbs} />;
 };
@@ -385,7 +386,7 @@ export const PackageRowActions: React.FC<PackageRowActionsProps> = (props) => {
         onSelect={() => setIsOpen(false)}
         shouldFocusToggleOnSelect
         popperProps={{ position: "right" }}
-        toggle={kebabToggle(`Actions for ${props.name}`, isOpen, () => setIsOpen((open) => !open))}
+        toggle={kebabToggle(_("Actions for {name}", { name: props.name }), isOpen, () => setIsOpen((open) => !open))}
       >
         <DropdownList>
           {isOpen && <RowActionItems {...props} host={host} anchor={anchor} />}

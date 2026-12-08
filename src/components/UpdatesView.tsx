@@ -111,7 +111,7 @@ import {
   onSystemChanged,
   resolveAurDependencyGraph,
 } from "../api";
-import { t } from "../i18n/index";
+import { _, t } from "../i18n";
 import type { KeyringCredentials, ErrorCode, ScheduledRunEntry, StreamingHandle } from "../api";
 import { NetworkErrorState } from "./NetworkErrorState";
 import { ErrorDetails } from "./ErrorDetails";
@@ -171,15 +171,15 @@ function databaseAge(times: DatabaseTimes, checked: string, from: string): React
 }
 
 function upToDateTitle(_admin: boolean | null, times: DatabaseTimes): string {
-  if (times.oldestDatabaseAt === null) return "Some package databases have never been synced";
+  if (times.oldestDatabaseAt === null) return _("Some package databases have never been synced");
   return times.lastSyncAt !== null
-    ? `No updates when last checked ${relativeAge(times.lastSyncAt)}`
-    : `No updates in package databases from ${relativeAge(times.oldestDatabaseAt)}`;
+    ? _("No updates when last checked {age}", { age: relativeAge(times.lastSyncAt) })
+    : _("No updates in package databases from {age}", { age: relativeAge(times.oldestDatabaseAt) });
 }
 
 function upToDateHeading(admin: boolean | null, times: DatabaseTimes): React.ReactNode {
   if (times.oldestDatabaseAt === null) return upToDateTitle(admin, times);
-  return databaseAge(times, "No updates when last checked", "No updates in package databases from");
+  return databaseAge(times, _("No updates when last checked"), _("No updates in package databases from"));
 }
 
 function effectiveBlock(svc: ServiceRestart, isLocal: boolean): ServiceRestart["restart_blocked"] {
@@ -202,9 +202,9 @@ const CollapsedNames: React.FC<{ names: string[]; noun: string }> = ({ names, no
   if (expanded) return <span ref={listRef} tabIndex={-1}>{names.join(", ")}.</span>;
   return (
     <>
-      {names.slice(0, COLLAPSED_NAME_LIMIT).join(", ")}, and{" "}
-      <Button variant="link" isInline aria-label={`${hidden.toLocaleString()} more ${noun}`} onClick={() => setExpanded(true)}>
-        {hidden.toLocaleString()} more
+      {names.slice(0, COLLAPSED_NAME_LIMIT).join(", ")}, {_("and")}{" "}
+      <Button variant="link" isInline aria-label={_("{count} more {noun}", { count: hidden.toLocaleString(), noun })} onClick={() => setExpanded(true)}>
+        {_("{count} more", { count: hidden.toLocaleString() })}
       </Button>
       .
     </>
@@ -286,11 +286,13 @@ const pacnewNeedsReview = (status: PacnewStatus | null): status is PacnewStatus 
   !!status && (status.has_pacnew || !!status.warnings?.length);
 
 const pacnewTitle = (status: PacnewStatus) =>
-  status.has_pacnew ? NOTICE_TITLE.pacnew : "Configuration files could not be fully checked";
+  status.has_pacnew ? _(NOTICE_TITLE.pacnew) : _("Configuration files could not be fully checked");
 
 const pacnewSummary = (status: PacnewStatus) => status.has_pacnew
-  ? `${plural(status.files.length, "configuration file")} left by package changes ${status.files.length === 1 ? "needs" : "need"} review.`
-  : "Some configuration paths could not be checked. The review lists them.";
+  ? (status.files.length === 1
+    ? _("{files} left by package changes needs review.", { files: plural(status.files.length, "configuration file") })
+    : _("{files} left by package changes need review.", { files: plural(status.files.length, "configuration file") }))
+  : _("Some configuration paths could not be checked. The review lists them.");
 
 const PacnewFileList: React.FC<{ files: PacnewStatus["files"] }> = ({ files }) => (
   <>
@@ -301,7 +303,7 @@ const PacnewFileList: React.FC<{ files: PacnewStatus["files"] }> = ({ files }) =
         </ListItem>
       ))}
     </List>
-    {files.length > 5 && <p className="pf-v6-u-mt-xs">And {files.length - 5} more.</p>}
+    {files.length > 5 && <p className="pf-v6-u-mt-xs">{_("And {count} more.", { count: files.length - 5 })}</p>}
   </>
 );
 
@@ -328,8 +330,8 @@ const CHECK_COPY: Record<PostRunCheck, { checking: string; clear: string; failed
   },
 };
 
-const restartLabel = (count: number) => `Restart ${plural(count, "service")}`;
-const restartedText = (units: string[]) => `Restarted ${units.join(", ")}`;
+const restartLabel = (count: number) => _("Restart {services}", { services: plural(count, "service") });
+const restartedText = (units: string[]) => _("Restarted {units}", { units: units.join(", ") });
 
 // cockpit.jump is absent from src/cockpit.d.ts.
 const jumpToService = (unit: string) =>
@@ -338,24 +340,30 @@ const jumpToService = (unit: string) =>
 function rebootReason(status: RebootStatus | null): string {
   if (!status?.requires_reboot) return "";
   if (status.reason === "kernel_update" && status.installed_kernel && status.running_kernel) {
-    return `${status.kernel_package ?? "linux"} ${status.installed_kernel} is installed; ${status.running_kernel} is running.`;
+    return _("{pkg} {installed} is installed; {running} is running.", {
+      pkg: status.kernel_package ?? "linux",
+      installed: status.installed_kernel,
+      running: status.running_kernel,
+    });
   }
   if (status.updated_packages.length > 0) {
-    return `${status.updated_packages.join(", ")} ${status.updated_packages.length === 1 ? "was" : "were"} updated since boot.`;
+    return status.updated_packages.length === 1
+      ? _("{packages} was updated since boot.", { packages: status.updated_packages.join(", ") })
+      : _("{packages} were updated since boot.", { packages: status.updated_packages.join(", ") });
   }
   return "";
 }
 
 function scheduledRunSummary(run: ScheduledRunEntry): string {
-  if (run.status === "failed" || (run.status === "" && !run.success)) return "failed";
+  if (run.status === "failed" || (run.status === "" && !run.success)) return _("failed");
   if (run.status === "skipped") {
     const reason = (run.error || run.details[0] || "").replace(/^Skipped:\s*/i, "");
-    return reason ? `skipped: ${reason}` : "skipped";
+    return reason ? _("skipped: {reason}", { reason }) : _("skipped");
   }
-  if (run.status === "unrecorded") return "outcome was not recorded";
-  if ((run.packages_upgraded ?? 0) > 0) return `upgraded ${plural(run.packages_upgraded!, "package", "packages")}`;
-  if ((run.packages_checked ?? 0) > 0) return `checked, ${plural(run.packages_checked!, "update", "updates")} available`;
-  return "checked, no updates available";
+  if (run.status === "unrecorded") return _("outcome was not recorded");
+  if ((run.packages_upgraded ?? 0) > 0) return _("upgraded {packages}", { packages: plural(run.packages_upgraded!, "package", "packages") });
+  if ((run.packages_checked ?? 0) > 0) return _("checked, {updates} available", { updates: plural(run.packages_checked!, "update", "updates") });
+  return _("checked, no updates available");
 }
 
 // Rows a quiet refresh added this long before Apply force the confirm: the
@@ -413,7 +421,7 @@ const IgnoredLabel: React.FC<{ name: string; gate?: string; onOpen: () => void }
             type="button"
             ref={ref}
             className={className}
-            aria-label={`${name} is ignored, manage ignored packages`}
+            aria-label={_("{name} is ignored, manage ignored packages", { name })}
             aria-disabled={gate ? true : undefined}
             aria-describedby={gate ? tip.id : undefined}
             {...tip.handlers}
@@ -426,7 +434,7 @@ const IgnoredLabel: React.FC<{ name: string; gate?: string; onOpen: () => void }
           </button>
         )}
       >
-        ignored
+        {_("ignored")}
       </Label>
       <Tooltip content={tip.content} triggerRef={ref} trigger="manual" isVisible={tip.isVisible} aria="none" />
       <span id={tip.id} className="pf-v6-screen-reader">{gate}</span>
@@ -465,14 +473,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   const [errorEpoch, setErrorEpoch] = useState(0);
   const [lockWaitState, setLockWaitState] = useState<LockWaitState>("checking");
   const adminAllowed = useAdminPermission();
-  const refreshMutation = useMutationGate("sync the package databases", { permission: adminAllowed, owner: "updates" });
-  const applyMutation = useMutationGate("apply updates", { permission: adminAllowed, owner: "updates" });
-  const ignoredMutation = useMutationGate("manage ignored packages", { permission: adminAllowed, owner: "updates" });
-  const ignoreMutation = useMutationGate("ignore packages", { permission: adminAllowed, owner: "updates" });
-  const rebootMutation = useMutationGate("reboot the system", { permission: adminAllowed });
-  const restartMutation = useMutationGate("restart services", { permission: adminAllowed });
-  const tidyMutation = useMutationGate("remove orphan packages and clean the cache", { permission: adminAllowed });
-  const reconciliationMutation = useMutationGate("review configuration files", { permission: adminAllowed });
+  const refreshMutation = useMutationGate(_("sync the package databases"), { permission: adminAllowed, owner: "updates" });
+  const applyMutation = useMutationGate(_("apply updates"), { permission: adminAllowed, owner: "updates" });
+  const ignoredMutation = useMutationGate(_("manage ignored packages"), { permission: adminAllowed, owner: "updates" });
+  const ignoreMutation = useMutationGate(_("ignore packages"), { permission: adminAllowed, owner: "updates" });
+  const rebootMutation = useMutationGate(_("reboot the system"), { permission: adminAllowed });
+  const restartMutation = useMutationGate(_("restart services"), { permission: adminAllowed });
+  const tidyMutation = useMutationGate(_("remove orphan packages and clean the cache"), { permission: adminAllowed });
+  const reconciliationMutation = useMutationGate(_("review configuration files"), { permission: adminAllowed });
   const { hasBeenVisible } = usePageVisible();
   const hasBeenVisibleRef = useRef(hasBeenVisible);
   const stateRef = useRef(state);
@@ -638,7 +646,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   const reportDismissalFailure = useCallback((err: unknown) => {
     pushToast({
       variant: "danger",
-      title: "Could not save the dismissal",
+      title: _("Could not save the dismissal"),
       body: err instanceof Error ? err.message : String(err),
     });
   }, [pushToast]);
@@ -890,7 +898,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       setQuietReloadFailed(false);
       setState(next);
       announce(next === "available"
-        ? `${plural(response.updates.length, "update", "updates")} available`
+        ? _("{updates} available", { updates: plural(response.updates.length, "update", "updates") })
         : upToDateTitle(adminAllowedRef.current, databaseTimesRef.current));
       // Callers that pass loadUpdates as a handler may hand it an event.
       if (hasBeenVisibleRef.current) loadSecurityData(force === true);
@@ -947,7 +955,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       const failed = latestScheduledRun?.status === "failed";
       publishPageStatus({
         type: failed ? "error" : "warning",
-        title: failed ? "Last scheduled upgrade failed" : "Scheduled upgrade needs attention",
+        title: failed ? _("Last scheduled upgrade failed") : _("Scheduled upgrade needs attention"),
       });
       return;
     }
@@ -955,7 +963,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       case "checking":
         publishPageStatus({
           type: null,
-          title: "Checking for package updates…",
+          title: _("Checking for package updates…"),
           details: { pficon: "spinner", link: false },
         });
         break;
@@ -971,14 +979,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       case "available":
         publishPageStatus({
           type: "info",
-          title: `${plural(updates.length, "update")} available`,
+          title: _("{updates} available", { updates: plural(updates.length, "update") }),
           details: { pficon: "enhancement" },
         });
         break;
       case "applying":
         publishPageStatus({
           type: null,
-          title: "Upgrading packages…",
+          title: _("Upgrading packages…"),
           details: { pficon: "spinner", link: false },
         });
         break;
@@ -986,18 +994,18 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         publishPageStatus(updates.length > 0
           ? {
             type: "info",
-            title: `Packages upgraded; ${plural(updates.length, "update")} still available`,
+            title: _("Packages upgraded; {updates} still available", { updates: plural(updates.length, "update") }),
             details: { pficon: "enhancement" },
           }
-          : { type: null, title: "Packages upgraded", details: { pficon: "check", link: false } });
+          : { type: null, title: _("Packages upgraded"), details: { pficon: "check", link: false } });
         break;
       case "notchecked":
-        publishPageStatus({ type: "warning", title: "Could not check for package updates" });
+        publishPageStatus({ type: "warning", title: _("Could not check for package updates") });
         break;
       case "error":
         publishPageStatus({
           type: "error",
-          title: errorOrigin === "upgrade" ? "Package upgrade failed" : "Failed to check for package updates",
+          title: errorOrigin === "upgrade" ? _("Package upgrade failed") : _("Failed to check for package updates"),
         });
         break;
     }
@@ -1050,7 +1058,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       setLatestScheduledRun(runs[0] ?? null);
       setScheduledHistoryWarning(warning ?? null);
     } catch {
-      setScheduledHistoryWarning("Scheduled upgrade history is unavailable.");
+      setScheduledHistoryWarning(_("Scheduled upgrade history is unavailable."));
       setLatestScheduledRun(null);
     }
   }, []);
@@ -1171,10 +1179,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                   loadUpdates();
                   setState("success");
                 } else {
-                  announce("AUR upgrade failed", { assertive: true });
+                  announce(_("AUR upgrade failed"), { assertive: true });
                   failWith(
                     "upgrade",
-                    st.error || `AUR upgrade failed with exit code ${st.exit_code ?? 1}`
+                    st.error || _("AUR upgrade failed with exit code {code}", { code: st.exit_code ?? 1 })
                   );
                 }
               }
@@ -1189,7 +1197,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             if (active && data.log) replaceLog(data.log);
           });
           setState("success");
-          announce("AUR upgrade completed successfully");
+          announce(_("AUR upgrade completed successfully"));
           void loadUpdates();
         } else {
           void loadUpdates();
@@ -1223,14 +1231,18 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     if (!name) return;
     focusKebabRef.current = null;
     const label = `Actions for ${name}`;
+    const localizedLabel = _("Actions for {name}", { name });
     const toggle = [...(tableRef.current?.querySelectorAll<HTMLElement>("button[aria-label]") ?? [])]
-      .find((b) => b.getAttribute("aria-label") === label);
+      .find((b) => {
+        const attr = b.getAttribute("aria-label");
+        return attr === label || attr === localizedLabel;
+      });
     toggle?.focus();
   }, [updates]);
 
   const reportRebootFailure = (err: unknown) => {
     setRebootError(err instanceof Error ? err.message : String(err));
-    announce("Reboot failed", { assertive: true });
+    announce(_("Reboot failed"), { assertive: true });
     loadRebootStatus();
   };
 
@@ -1254,7 +1266,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       .catch((err) => {
         pushToast({
           variant: "danger",
-          title: `Could not restart ${units.join(", ")}`,
+          title: _("Could not restart {units}", { units: units.join(", ") }),
           body: err instanceof Error ? err.message : String(err),
           retry: () => restartUnits(units),
         });
@@ -1267,7 +1279,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   };
 
   const handleRefresh = async () => {
-    if (cancelRef.current || mutationGate("sync the package databases", adminAllowed, getActiveTransaction()).reason) return;
+    if (cancelRef.current || mutationGate(_("sync the package databases"), adminAllowed, getActiveTransaction()).reason) return;
     reloadNews();
     setState("checking");
     resetLog();
@@ -1283,7 +1295,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   };
 
   const handleApplyUpdates = async (options: ApplyOptions = {}) => {
-    if (cancelRef.current || mutationGate("apply updates", adminAllowed, getActiveTransaction()).reason) return;
+    if (cancelRef.current || mutationGate(_("apply updates"), adminAllowed, getActiveTransaction()).reason) return;
     const request = ++preflightRequest.current;
     const revision = systemRevision.current;
     const list = options.list ?? updates;
@@ -1312,7 +1324,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       setPreflightLoading(false);
 
       if (!preflight.success) {
-        failWith("preflight", preflight.error || "Preflight check failed");
+        failWith("preflight", preflight.error || _("Preflight check failed"));
         return;
       }
 
@@ -1332,7 +1344,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   };
 
   const refreshPreview = async () => {
-    if (mutationGate("preview updates", adminAllowed, getActiveTransaction()).reason) return;
+    if (mutationGate(_("preview updates"), adminAllowed, getActiveTransaction()).reason) return;
     const request = ++preflightRequest.current;
     const revision = systemRevision.current;
     const deselected = new Set(
@@ -1354,7 +1366,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       setConfirmOpensStale(revision !== systemRevision.current);
       if (!preflight.success) {
         setConfirmModalOpen(false);
-        failWith("preflight", preflight.error || "Preflight check failed");
+        failWith("preflight", preflight.error || _("Preflight check failed"));
         return;
       }
       setPreflightData(preflight);
@@ -1369,7 +1381,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
 
   // The direct path runs before setPreflightData re-renders, so it passes the response in.
   const startUpgrade = (preflight: PreflightResponse | null = preflightData) => {
-    if (cancelRef.current || !preflight || mutationGate("apply updates", adminAllowed, getActiveTransaction()).reason) return;
+    if (cancelRef.current || !preflight || mutationGate(_("apply updates"), adminAllowed, getActiveTransaction()).reason) return;
     if (previewRevision.current !== systemRevision.current) {
       setConfirmOpensStale(true);
       setConfirmModalOpen(true);
@@ -1409,7 +1421,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       setState("success");
       setUpdates([]);
       cancelRef.current = null;
-      announce("Upgrade finished");
+      announce(_("Upgrade finished"));
       if (optInRef.current.reboot) {
         requestReboot();
         return;
@@ -1491,7 +1503,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             ...prev,
             phase: "aur",
             phaseLabel: t("aurPackagesUpgraded", { current: activeTotalAur, total: activeTotalAur }),
-            stepLabel: `${activeTotalAur} of ${activeTotalAur} completed`,
+            stepLabel: _("{current} of {total} completed", { current: activeTotalAur, total: activeTotalAur }),
             value: 100,
           }));
           finishUpgrade();
@@ -1499,7 +1511,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         onError: (err, code, details) => {
           flushLog();
           cancelRef.current = null;
-          announce("AUR upgrade failed", { assertive: true });
+          announce(_("AUR upgrade failed"), { assertive: true });
           failWith("upgrade", err, code, details);
         },
       }, undefined, activeAurPackages);
@@ -1523,13 +1535,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           setCancelling(false);
           if (cancellationRequested && code === "cancelled") {
             setCancelOutcome({ kind: "stopped", detail: err });
-            announce("Upgrade cancelled");
+            announce(_("Upgrade cancelled"));
             loadUpdates();
             loadRebootStatus();
             loadPacnewStatus();
             return;
           }
-          announce("Upgrade failed", { assertive: true });
+          announce(_("Upgrade failed"), { assertive: true });
           failWith("upgrade", err, code, details);
         },
       }, ignoredPackages, removalNames(preflight));
@@ -1556,7 +1568,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     });
   };
 
-  const resumeSelection = async (names: string[], missText = "None of the updates from that upgrade are pending any more") => {
+  const resumeSelection = async (names: string[], missText = _("None of the updates from that upgrade are pending any more")) => {
     setResuming(true);
     setResumeMissNotice(null);
     const list = (await reloadUpdatesQuietly()) ?? updatesRef.current;
@@ -1674,7 +1686,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     } catch (err) {
       pushToast({
         variant: "danger",
-        title: ignore ? `Could not ignore ${name}` : `Could not stop ignoring ${name}`,
+        title: ignore ? _("Could not ignore {name}", { name }) : _("Could not stop ignoring {name}", { name }),
         body: err instanceof Error ? err.message : String(err),
       });
       return false;
@@ -1736,7 +1748,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     refreshQuietlyRef.current();
   }, [confirmModalOpen, rebootConfirmOpen, preflightLoading]);
 
-  const scheduleGate = mutationGate("manage the upgrade schedule", adminAllowed, null);
+  const scheduleGate = mutationGate(_("manage the upgrade schedule"), adminAllowed, null);
 
   const openScheduleHistory = () => {
     setScheduleHistoryOnOpen(true);
@@ -1749,7 +1761,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   };
 
   const handleScheduleSaved = (message: string) => {
-    pushToast({ variant: "success", title: "Schedule saved", body: message });
+    pushToast({ variant: "success", title: _("Schedule saved"), body: message });
     loadLatestScheduledRun();
   };
 
@@ -1795,19 +1807,19 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
 
   const dismissNotice = (title: string, dismiss: () => () => void) => {
     const undo = dismiss();
-    pushToast({ variant: "info", title: `${title} dismissed`, undo });
+    pushToast({ variant: "info", title: _("{title} dismissed", { title }), undo });
   };
 
   const handleDismissNews = (item: { link: string; title: string }) => {
     const { undo } = dismissNewsItem(item.link);
-    pushToast({ variant: "info", title: `News item dismissed: ${item.title}`, undo });
+    pushToast({ variant: "info", title: _("News item dismissed: {title}", { title: item.title }), undo });
   };
 
   const handleDismissAllNews = () => {
     const { links, undo } = dismissAllNews();
     pushToast({
       variant: "info",
-      title: `${links.length} news items dismissed`,
+      title: _("{count} news items dismissed", { count: links.length }),
       undo,
     });
   };
@@ -1824,7 +1836,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       <div className="pf-v6-u-font-size-sm pf-v6-u-color-200 pf-v6-u-mt-sm">
         <small><TimeAgo timestamp={item.published} dateOnly /></small>
         {" -- "}
-        <a href={sanitizeUrl(item.link) ?? "#"} target="_blank" rel="noopener noreferrer">Read more on archlinux.org</a>
+        <a href={sanitizeUrl(item.link) ?? "#"} target="_blank" rel="noopener noreferrer">{_("Read more on archlinux.org")}</a>
       </div>
     </Alert>
   ));
@@ -1835,7 +1847,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         <Flex justifyContent={{ default: "justifyContentFlexEnd" }} className="pf-v6-u-mb-sm">
           <FlexItem>
             <Button variant="link" isInline onClick={handleDismissAllNews}>
-              Dismiss all ({visibleNews.length})
+              {_("Dismiss all ({count})", { count: visibleNews.length })}
             </Button>
           </FlexItem>
         </Flex>
@@ -1847,23 +1859,23 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   const newsErrorAlert = newsError ? (
     <Alert
       variant="warning"
-      title="Unable to fetch Arch Linux news"
+      title={_("Unable to fetch Arch Linux news")}
       actionClose={<AlertActionCloseButton onClose={clearNewsError} />}
-      actionLinks={<AlertActionLink onClick={reloadNews}>Try again</AlertActionLink>}
+      actionLinks={<AlertActionLink onClick={reloadNews}>{_("Try again")}</AlertActionLink>}
       className="pf-v6-u-mb-md"
     >
-      Could not retrieve the latest news from archlinux.org. Check the host&apos;s network connection or visit the{" "}
-      <a href={ARCH_STATUS_URL} target="_blank" rel="noopener noreferrer">Arch Linux status page</a>
-      {" "}for service updates.
+      {_("Could not retrieve the latest news from archlinux.org. Check the host's network connection or visit the")}{" "}
+      <a href={ARCH_STATUS_URL} target="_blank" rel="noopener noreferrer">{_("Arch Linux status page")}</a>
+      {" "}{_("for service updates.")}
     </Alert>
   ) : newsStale ? (
     <Alert
       variant="info"
       isInline
-      title="Showing cached news"
+      title={_("Showing cached news")}
       className="pf-v6-u-mb-md"
     >
-      Couldn&apos;t reach archlinux.org. The news below is from the last successful fetch.
+      {_("Couldn't reach archlinux.org. The news below is from the last successful fetch.")}
     </Alert>
   ) : null;
 
@@ -1871,32 +1883,30 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <Alert
       variant="warning"
       isInline
-      title="Showing cached security advisories"
+      title={_("Showing cached security advisories")}
       className="pf-v6-u-mb-md"
     >
-      Couldn&apos;t reach the Arch security tracker. Advisories below are from the last successful
-      fetch and may not reflect recently disclosed or fixed issues.
+      {_("Couldn't reach the Arch security tracker. Advisories below are from the last successful fetch and may not reflect recently disclosed or fixed issues.")}
     </Alert>
   ) : securityUnavailable ? (
     <Alert
       variant="warning"
       isInline
-      title="Security status unavailable"
+      title={_("Security status unavailable")}
       className="pf-v6-u-mb-md"
     >
-      Couldn&apos;t reach the Arch security tracker and no cached data is available, so known
-      vulnerabilities can&apos;t be checked. This is not a clean bill of health.
+      {_("Couldn't reach the Arch security tracker and no cached data is available, so known vulnerabilities can't be checked. This is not a clean bill of health.")}
     </Alert>
   ) : null;
 
   const rebootAlert = rebootStatus?.requires_reboot && rebootUndismissed ? (
     <Alert
       variant="warning"
-      title={NOTICE_TITLE.reboot}
+      title={_(NOTICE_TITLE.reboot)}
       className="pf-v6-u-mb-md"
       actionClose={
         <AlertActionCloseButton
-          onClose={() => dismissNotice("Reboot notice", rebootNotice.dismiss)}
+          onClose={() => dismissNotice(_("Reboot notice"), rebootNotice.dismiss)}
         />
       }
       actionLinks={
@@ -1907,19 +1917,22 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           icon={<PowerOffIcon />}
           onClick={() => setRebootConfirmOpen(true)}
         >
-          Reboot now
+          {_("Reboot now")}
         </GatedButton>
       }
     >
       {rebootStatus.reason === "kernel_update" ? (
         <>
-          Running kernel ({rebootStatus.running_kernel}) differs from installed kernel ({rebootStatus.installed_kernel}).
-          Reboot to use the new kernel.
+          {_("Running kernel ({running}) differs from installed kernel ({installed}). Reboot to use the new kernel.", {
+            running: rebootStatus.running_kernel ?? "",
+            installed: rebootStatus.installed_kernel ?? "",
+          })}
         </>
       ) : (
         <>
-          Critical system packages were updated since boot: {rebootStatus.updated_packages.join(", ")}.
-          A reboot is recommended to apply these changes.
+          {_("Critical system packages were updated since boot: {packages}. A reboot is recommended to apply these changes.", {
+            packages: rebootStatus.updated_packages.join(", "),
+          })}
         </>
       )}
     </Alert>
@@ -1929,7 +1942,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <Alert
       variant="danger"
       isInline
-      title="Could not reboot the system"
+      title={_("Could not reboot the system")}
       className="pf-v6-u-mb-md"
       actionClose={<AlertActionCloseButton onClose={() => setRebootError(null)} />}
     >
@@ -1940,14 +1953,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   const rebootConfirmModal = (
     <ConfirmModal
       isOpen={rebootConfirmOpen}
-      title="Reboot the system?"
+      title={_("Reboot the system?")}
       severity="danger"
-      commitLabel="Reboot now"
+      commitLabel={_("Reboot now")}
       onConfirm={requestReboot}
       onClose={() => setRebootConfirmOpen(false)}
     >
       {rebootReason(rebootStatus) && `${rebootReason(rebootStatus)} `}
-      All sessions, including this Cockpit page, end. Unsaved work in other applications is lost.
+      {_("All sessions, including this Cockpit page, end. Unsaved work in other applications is lost.")}
     </ConfirmModal>
   );
 
@@ -1955,15 +1968,15 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <Alert
       variant={cancelOutcome.kind === "stopped" ? "warning" : "success"}
       title={cancelOutcome.kind === "stopped"
-        ? "Upgrade cancelled"
-        : "Upgrade finished before the cancel took effect"}
+        ? _("Upgrade cancelled")
+        : _("Upgrade finished before the cancel took effect")}
       className="pf-v6-u-mb-md"
       actionClose={<AlertActionCloseButton onClose={() => setCancelOutcome(null)} />}
     >
       {cancelOutcome.kind === "stopped" && (
         <>
           {cancelOutcome.detail}
-          {" The update list has been rechecked; what it shows now is what is still pending."}
+          {" "}{_("The update list has been rechecked; what it shows now is what is still pending.")}
         </>
       )}
     </Alert>
@@ -1976,13 +1989,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       className="pf-v6-u-mb-md"
       actionClose={
         <AlertActionCloseButton
-          onClose={() => dismissNotice("Configuration merge notice", pacnewNotice.dismiss)}
+          onClose={() => dismissNotice(_("Configuration merge notice"), pacnewNotice.dismiss)}
         />
       }
     >
       <Content component={ContentVariants.p}>{pacnewSummary(pacnewStatus)}</Content>
       <PacnewFileList files={pacnewStatus.files} />
-      <GatedButton gate={reconciliationMutation} variant="link" isInline onClick={() => setReconciliationOpen(true)}>Review configuration files</GatedButton>
+      <GatedButton gate={reconciliationMutation} variant="link" isInline onClick={() => setReconciliationOpen(true)}>{_("Review configuration files")}</GatedButton>
     </Alert>
   ) : null;
 
@@ -2000,12 +2013,11 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <Alert
       variant="info"
       isInline
-      title="Cleared a leftover database lock"
+      title={_("Cleared a leftover database lock")}
       className="pf-v6-u-mb-md"
       actionClose={<AlertActionCloseButton onClose={() => setLockCleared(false)} />}
     >
-      A package transaction was interrupted before it could finish. If an earlier upgrade looks
-      incomplete, check the package list.
+      {_("A package transaction was interrupted before it could finish. If an earlier upgrade looks incomplete, check the package list.")}
     </Alert>
   ) : null;
 
@@ -2014,36 +2026,38 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       variant={latestScheduledRun.status === "failed" ? "danger" : "warning"}
       title={
         latestScheduledRun.status === "failed"
-          ? "Last scheduled upgrade failed"
-          : latestScheduledRun.status === "unrecorded" ? "Scheduled upgrade outcome was not recorded" : "Scheduled upgrade was deferred"
+          ? _("Last scheduled upgrade failed")
+          : latestScheduledRun.status === "unrecorded" ? _("Scheduled upgrade outcome was not recorded") : _("Scheduled upgrade was deferred")
       }
       className="pf-v6-u-mb-md"
       actionClose={
         <AlertActionCloseButton
-          onClose={() => dismissNotice("Scheduled upgrade notice", scheduledNotice.dismiss)}
+          onClose={() => dismissNotice(_("Scheduled upgrade notice"), scheduledNotice.dismiss)}
         />
       }
     >
       <Content component={ContentVariants.p}>
         {latestScheduledRun.error
           ? latestScheduledRun.error
-          : latestScheduledRun.details.join("; ") || "No further detail recorded."}
+          : latestScheduledRun.details.join("; ") || _("No further detail recorded.")}
       </Content>
       <Content component={ContentVariants.small}>
-        <Button variant="link" isInline onClick={openScheduleHistory}>View run history</Button>
-        {", or run "}
-        <code>journalctl -u cockpit-pacman-scheduled</code> for the full log.
+        <Button variant="link" isInline onClick={openScheduleHistory}>{_("View run history")}</Button>
+        {", "}{_("or run")}{" "}
+        <code>journalctl -u cockpit-pacman-scheduled</code> {_("for the full log.")}
       </Content>
     </Alert>
   ) : null;
 
   const lastRunStatus = latestScheduledRun ? scheduledRunSummary(latestScheduledRun) : "";
-  const LastRunIcon = lastRunStatus === "failed"
+  const lastRunFailed = latestScheduledRun?.status === "failed" || (latestScheduledRun?.status === "" && !latestScheduledRun?.success);
+  const lastRunWarn = latestScheduledRun?.status === "skipped" || latestScheduledRun?.status === "unrecorded";
+  const LastRunIcon = lastRunFailed
     ? ExclamationCircleIcon
-    : (lastRunStatus.startsWith("skipped") || lastRunStatus === "outcome was not recorded") ? ExclamationTriangleIcon : CheckCircleIcon;
-  const lastRunToken = lastRunStatus === "failed"
+    : lastRunWarn ? ExclamationTriangleIcon : CheckCircleIcon;
+  const lastRunToken = lastRunFailed
     ? "danger"
-    : (lastRunStatus.startsWith("skipped") || lastRunStatus === "outcome was not recorded") ? "warning" : "success";
+    : lastRunWarn ? "warning" : "success";
   const scheduledRunLine = latestScheduledRun && !scheduledAlert ? (
     <Flex
       spaceItems={{ default: "spaceItemsSm" }}
@@ -2053,10 +2067,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       <FlexItem>
         <LastRunIcon color={`var(--pf-t--global--icon--color--status--${lastRunToken}--default)`} />
       </FlexItem>
-      <FlexItem>Last scheduled run: {lastRunStatus}</FlexItem>
+      <FlexItem>{_("Last scheduled run: {status}", { status: lastRunStatus })}</FlexItem>
       <FlexItem className="pf-v6-u-color-200"><TimeAgo timestamp={latestScheduledRun.timestamp} /></FlexItem>
       <FlexItem>
-        <Button variant="link" isInline onClick={openScheduleHistory}>View run history</Button>
+        <Button variant="link" isInline onClick={openScheduleHistory}>{_("View run history")}</Button>
       </FlexItem>
     </Flex>
   ) : null;
@@ -2070,23 +2084,21 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <Alert
       variant="info"
       isInline
-      title="Service check was incomplete"
+      title={_("Service check was incomplete")}
       className="pf-v6-u-mb-md"
     >
-      Some running processes could not be inspected, so services needing a
-      restart may be missing from this list. Turn on administrative access for a
-      complete answer.
+      {_("Some running processes could not be inspected, so services needing a restart may be missing from this list. Turn on administrative access for a complete answer.")}
     </Alert>
   ) : null;
 
   const servicesAlert = servicesStatus?.restart_required && servicesUndismissed ? (
     <Alert
       variant="warning"
-      title={NOTICE_TITLE.services}
+      title={_(NOTICE_TITLE.services)}
       className="pf-v6-u-mb-md"
       actionClose={
         <AlertActionCloseButton
-          onClose={() => dismissNotice("Service restart notice", servicesNotice.dismiss)}
+          onClose={() => dismissNotice(_("Service restart notice"), servicesNotice.dismiss)}
         />
       }
       actionLinks={
@@ -2105,7 +2117,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     >
       {safeServices.length > 0 && (
         <>
-          <div className="pf-v6-u-mb-sm">Safe to restart from Cockpit:</div>
+          <div className="pf-v6-u-mb-sm">{_("Safe to restart from Cockpit:")}</div>
           <List>
             {safeServices.map((svc) => (
               <ListItem key={svc.name}>
@@ -2118,14 +2130,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       )}
       {blockedServices.length > 0 && (
         <>
-          <div className="pf-v6-u-mt-md">Cockpit can&apos;t restart these safely:</div>
+          <div className="pf-v6-u-mt-md">{_("Cockpit can't restart these safely:")}</div>
           <List>
             {blockedServices.map((svc) => {
               const blk = effectiveBlock(svc, isLocalCockpit);
               const note =
                 blk === "session_critical"
-                  ? "Restarting this would log out the desktop session."
-                  : "Restarting this would disconnect your Cockpit session.";
+                  ? _("Restarting this would log out the desktop session.")
+                  : _("Restarting this would disconnect your Cockpit session.");
               return (
                 <ListItem key={svc.name} className="pf-v6-u-color-200">
                   <strong>{svc.name}</strong>
@@ -2144,10 +2156,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     state === "success" && (key === "reboot" || key === "services" || key === "pacnew") && postChecks?.[key] === "done";
   const dismissedEntries: { key: string; label: string; showAgain: () => void }[] = [
     ...(rebootStatus?.requires_reboot && rebootNotice.dismissed
-      ? [{ key: "reboot", label: NOTICE_TITLE.reboot, showAgain: rebootNotice.restore }]
+      ? [{ key: "reboot", label: _(NOTICE_TITLE.reboot), showAgain: rebootNotice.restore }]
       : []),
     ...(servicesStatus?.restart_required && servicesNotice.dismissed
-      ? [{ key: "services", label: NOTICE_TITLE.services, showAgain: servicesNotice.restore }]
+      ? [{ key: "services", label: _(NOTICE_TITLE.services), showAgain: servicesNotice.restore }]
       : []),
     ...(pacnewNeedsReview(pacnewStatus) && pacnewNotice.dismissed
       ? [{ key: "pacnew", label: pacnewTitle(pacnewStatus), showAgain: pacnewNotice.restore }]
@@ -2155,7 +2167,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     ...((latestScheduledRun?.status === "failed" || latestScheduledRun?.status === "skipped" || latestScheduledRun?.status === "unrecorded") && scheduledNotice.dismissed
       ? [{
         key: "scheduled",
-        label: latestScheduledRun.status === "failed" ? "Last scheduled upgrade failed" : latestScheduledRun.status === "unrecorded" ? "Scheduled upgrade outcome was not recorded" : "Scheduled upgrade was deferred",
+        label: latestScheduledRun.status === "failed" ? _("Last scheduled upgrade failed") : latestScheduledRun.status === "unrecorded" ? _("Scheduled upgrade outcome was not recorded") : _("Scheduled upgrade was deferred"),
         showAgain: scheduledNotice.restore,
       }]
       : []),
@@ -2184,10 +2196,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             <ListItem key={n.key}>
               <Flex spaceItems={{ default: "spaceItemsSm" }} alignItems={{ default: "alignItemsCenter" }}>
                 <FlexItem>{n.label}</FlexItem>
-                <FlexItem><Label isCompact color="grey">Dismissed</Label></FlexItem>
+                <FlexItem><Label isCompact color="grey">{_("Dismissed")}</Label></FlexItem>
                 <FlexItem>
-                  <Button variant="link" isInline onClick={n.showAgain} aria-label={`Show again: ${n.label}`}>
-                    Show again
+                  <Button variant="link" isInline onClick={n.showAgain} aria-label={_("Show again: {label}", { label: n.label })}>
+                    {_("Show again")}
                   </Button>
                 </FlexItem>
               </Flex>
@@ -2209,9 +2221,9 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           onTimeout={() => closeToast(t.id)}
           actionClose={<AlertActionCloseButton onClose={() => closeToast(t.id)} />}
           actionLinks={t.undo ? (
-            <AlertActionLink onClick={() => { closeToast(t.id); t.undo?.(); }}>Undo</AlertActionLink>
+            <AlertActionLink onClick={() => { closeToast(t.id); t.undo?.(); }}>{_("Undo")}</AlertActionLink>
           ) : t.retry ? (
-            <AlertActionLink onClick={() => { closeToast(t.id); t.retry?.(); }}>Try again</AlertActionLink>
+            <AlertActionLink onClick={() => { closeToast(t.id); t.retry?.(); }}>{_("Try again")}</AlertActionLink>
           ) : undefined}
         >
           {t.body}
@@ -2223,12 +2235,12 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
   const keyringUninitializedAlert = keyringStatus?.status === "uninitialized" ? (
     <Alert
       variant="warning"
-      title="Keyring not initialized"
+      title={_("Keyring not initialized")}
       isInline
       className="pf-v6-u-mb-md"
-      actionLinks={onViewKeyring ? <AlertActionLink onClick={() => onViewKeyring()}>Open Keyring</AlertActionLink> : undefined}
+      actionLinks={onViewKeyring ? <AlertActionLink onClick={() => onViewKeyring()}>{_("Open Keyring")}</AlertActionLink> : undefined}
     >
-      The pacman keyring is not initialized. Package signature verification may fail.
+      {_("The pacman keyring is not initialized. Package signature verification may fail.")}
     </Alert>
   ) : null;
 
@@ -2237,12 +2249,11 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       variant="info"
       isInline
       title={databaseTimes.oldestDatabaseAt === null
-        ? "Showing updates from the last database sync"
-        : databaseAge(databaseTimes, "Showing updates as of the last check", "Showing updates in package databases from")}
+        ? _("Showing updates from the last database sync")
+        : databaseAge(databaseTimes, _("Showing updates as of the last check"), _("Showing updates in package databases from"))}
       className="pf-v6-u-mb-md"
     >
-      Turn on administrative access to check for new updates. Use the Limited
-      access button in Cockpit&apos;s top bar.
+      {_("Turn on administrative access to check for new updates. Use the Limited access button in Cockpit's top bar.")}
     </Alert>
   ) : null;
 
@@ -2252,9 +2263,9 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         {databaseTimes.oldestDatabaseAt === null ? (
           <>
             <ExclamationTriangleIcon color="var(--pf-t--global--icon--color--status--warning--default)" />
-            {" Some package databases have never been synced"}
+            {" "}{_("Some package databases have never been synced")}
           </>
-        ) : databaseAge(databaseTimes, "Checked for updates", "Package databases from")}
+        ) : databaseAge(databaseTimes, _("Checked for updates"), _("Package databases from"))}
       </Content>
     </ToolbarItem>
   );
@@ -2274,16 +2285,16 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       variant="warning"
       isInline
       className="pf-v6-u-mb-md"
-      title={signoffFailure.rejected ? "ArchWeb rejected the stored credentials" : "Could not count packages to sign off"}
+      title={signoffFailure.rejected ? _("ArchWeb rejected the stored credentials") : _("Could not count packages to sign off")}
       actionLinks={
         <>
-          <AlertActionLink onClick={() => setSignoffAttempt((n) => n + 1)}>Try again</AlertActionLink>
-          {onViewSignoffs && <AlertActionLink onClick={() => onViewSignoffs()}>Open Signoffs</AlertActionLink>}
+          <AlertActionLink onClick={() => setSignoffAttempt((n) => n + 1)}>{_("Try again")}</AlertActionLink>
+          {onViewSignoffs && <AlertActionLink onClick={() => onViewSignoffs()}>{_("Open Signoffs")}</AlertActionLink>}
         </>
       }
     >
       {signoffFailure.rejected
-        ? "The username or password in the ArchWeb keyring item was not accepted, so signoffs cannot be counted. Store the current password, then try again."
+        ? _("The username or password in the ArchWeb keyring item was not accepted, so signoffs cannot be counted. Store the current password, then try again.")
         : signoffFailure.message}
     </Alert>
   ) : null;
@@ -2299,7 +2310,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       {rebootErrorAlert}
       {state === "success" ? null : noticeCount >= 2 ? (
         <ExpandableSection
-          toggleText={`${noticeCount} notices`}
+          toggleText={_("{count} notices", { count: noticeCount })}
           isExpanded={noticesExpanded}
           onToggle={(_event, expanded) => setNoticesExpanded(expanded)}
           className="pf-v6-u-mb-md"
@@ -2307,7 +2318,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           {notices}
         </ExpandableSection>
       ) : notices}
-      {scheduledHistoryWarning && <Alert variant="warning" isInline title="Scheduled upgrade history is incomplete">{scheduledHistoryWarning}</Alert>}
+      {scheduledHistoryWarning && <Alert variant="warning" isInline title={_("Scheduled upgrade history is incomplete")}>{scheduledHistoryWarning}</Alert>}
       {scheduledAlert}
       {scheduledRunLine}
       {dismissedNoticesSection}
@@ -2358,14 +2369,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <>
       {" · "}
       <ExclamationTriangleIcon color="var(--pf-t--global--icon--color--status--warning--default)" />
-      {" Could not reload the list. Last loaded "}
+      {" "}{_("Could not reload the list. Last loaded")}{" "}
       <TimeAgo timestamp={lastCheckedAt} />
     </>
   ) : null;
   const cardTotals = selectionTotals(selectedUpdates);
   const manageIgnoredLink = (
     <GatedButton gate={ignoredMutation} variant="link" isInline onClick={() => openIgnoredModal()}>
-      Manage ignored packages
+      {_("Manage ignored packages")}
     </GatedButton>
   );
   const applyButton = (
@@ -2373,7 +2384,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       ref={applyButtonRef}
       gate={applyMutation}
       disabledReason={
-        preflightLoading || resuming ? "Checking the upgrade…" : selectedPackages.size === 0 && "Select at least one update"
+        preflightLoading || resuming ? _("Checking the upgrade…") : selectedPackages.size === 0 && _("Select at least one update")
       }
       variant="primary"
       onClick={() => {
@@ -2383,8 +2394,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       isLoading={preflightLoading || resuming}
     >
       {preflightLoading || resuming
-        ? "Checking…"
-        : `Apply ${plural(selectedPackages.size, "update", "updates")}${hiddenSelectedCount > 0 ? ` (${hiddenSelectedCount.toLocaleString()} not shown)` : ""}`}
+        ? _("Checking…")
+        : hiddenSelectedCount > 0
+          ? _("Apply {updates} ({hidden} not shown)", {
+            updates: plural(selectedPackages.size, "update", "updates"),
+            hidden: hiddenSelectedCount.toLocaleString(),
+          })
+          : _("Apply {updates}", { updates: plural(selectedPackages.size, "update", "updates") })}
     </GatedButton>
   );
   // Null outside the list view keeps the children after it at the same index,
@@ -2397,7 +2413,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         listHeaderRef.current?.focus();
       }}
     >
-      Skip to updates
+      {_("Skip to updates")}
     </SkipToContent>
   ) : null;
 
@@ -2406,9 +2422,9 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       <Card>
         <CardBody>
           {toastGroup}
-          <EmptyState  headingLevel="h2" icon={Spinner}  titleText="Checking for updates">
+          <EmptyState  headingLevel="h2" icon={Spinner}  titleText={_("Checking for updates")}>
             <EmptyStateBody>
-              Querying package databases…
+              {_("Querying package databases…")}
             </EmptyStateBody>
           </EmptyState>
         </CardBody>
@@ -2445,9 +2461,9 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           {toastGroup}
           {networkError ? (
             <NetworkErrorState
-              resource="updates"
+              resource={_("updates")}
               onRetry={() => retryFailed(true)}
-              retryLabel={RETRY_LABELS[retryOrigin(true)]}
+              retryLabel={_(RETRY_LABELS[retryOrigin(true)])}
               onDismiss={dismissError}
               onViewMirrors={() => navigate("mirrors")}
             />
@@ -2456,26 +2472,26 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
               headingLevel="h2"
               icon={ExclamationCircleIcon}
               titleText={showLockRecovery
-                ? "Database is locked"
-                : signatureFailure ? "Package signature could not be verified" : ERROR_TITLES[errorOrigin]}
+                ? _("Database is locked")
+                : signatureFailure ? _("Package signature could not be verified") : _(ERROR_TITLES[errorOrigin])}
               status={showLockRecovery ? "warning" : "danger"}
             >
               <EmptyStateBody>
                 {showLockRecovery
-                  ? <LockErrorBody key={errorEpoch} onRetry={manualResumeAfterLock} onAutoRetry={autoResumeAfterLock} onReleased={manualResumeAfterLock} onCleared={() => setLockCleared(true)} retryLabel="Resume" onStateChange={setLockWaitState} />
+                  ? <LockErrorBody key={errorEpoch} onRetry={manualResumeAfterLock} onAutoRetry={autoResumeAfterLock} onReleased={manualResumeAfterLock} onCleared={() => setLockCleared(true)} retryLabel={_("Resume")} onStateChange={setLockWaitState} />
                   : error}
                 {isTimeoutOrMirrorIssue && (
                   <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">
                     {t("mirrorRecommendation")}
                   </Content>
                 )}
-                {signatureFailure && <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">{SIGNATURE_HELP}</Content>}
+                {signatureFailure && <Content component={ContentVariants.p} className="pf-v6-u-mt-sm">{_(SIGNATURE_HELP)}</Content>}
                 <ErrorDetails details={errorDetails} />
               </EmptyStateBody>
               <EmptyStateFooter>
                 <EmptyStateActions>
                   {showOpenKeyring && (
-                    <Button variant="primary" onClick={openKeyringForRetry}>Open Keyring</Button>
+                    <Button variant="primary" onClick={openKeyringForRetry}>{_("Open Keyring")}</Button>
                   )}
                   {isTimeoutOrMirrorIssue && (
                     <Button variant="secondary" onClick={() => navigate("mirrors")}>
@@ -2487,10 +2503,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                       variant={showOpenKeyring ? "secondary" : "primary"}
                       onClick={showLockRecovery ? manualResumeAfterLock : () => retryFailed()}
                     >
-                      {showLockRecovery ? "Resume" : RETRY_LABELS[retryOrigin(false)]}
+                      {showLockRecovery ? _("Resume") : _(RETRY_LABELS[retryOrigin(false)])}
                     </Button>
                   )}
-                  <Button variant="link" onClick={dismissError}>Dismiss</Button>
+                  <Button variant="link" onClick={dismissError}>{_("Dismiss")}</Button>
                 </EmptyStateActions>
               </EmptyStateFooter>
             </EmptyState>
@@ -2513,11 +2529,11 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           {toastGroup}
           <Flex justifyContent={{ default: "justifyContentSpaceBetween" }} alignItems={{ default: "alignItemsCenter" }}>
             <FlexItem>
-              <CardTitle className="pf-v6-u-m-0">Applying updates</CardTitle>
+              <CardTitle className="pf-v6-u-m-0">{_("Applying updates")}</CardTitle>
             </FlexItem>
             <FlexItem>
               <Button variant="danger" onClick={handleCancelClick} isDisabled={isCancelling}>
-                {isCancelling ? "Cancelling…" : "Cancel"}
+                {isCancelling ? _("Cancelling…") : _("Cancel")}
               </Button>
             </FlexItem>
           </Flex>
@@ -2526,8 +2542,8 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             <>
               <Content component="p" className="pf-v6-u-mt-md">
                 {modifying
-                  ? "Cancellation requested: waiting for package changes and hooks to finish"
-                  : "Cancellation requested: waiting for the backend to stop safely"}
+                  ? _("Cancellation requested: waiting for package changes and hooks to finish")
+                  : _("Cancellation requested: waiting for the backend to stop safely")}
               </Content>
               <CancellationNotice phase={upgradeProgress.phase} />
             </>
@@ -2546,14 +2562,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             value={progressValue}
             helperText={upgradeProgress.stepLabel}
             measureLocation={progressValue !== undefined ? ProgressMeasureLocation.outside : ProgressMeasureLocation.none}
-            aria-label="Upgrade progress"
+            aria-label={_("Upgrade progress")}
             valueText={progressValueText(upgradeProgress)}
           />
 
           {upgradeNeedsReboot && (
             <Checkbox
               id="reboot-on-complete"
-              label="Reboot when complete"
+              label={_("Reboot when complete")}
               isChecked={rebootOnComplete}
               onChange={(_event, checked) => setRebootOnComplete(checked)}
               className="pf-v6-u-mt-md"
@@ -2563,7 +2579,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           {servicesStatus?.restart_required && !upgradeNeedsReboot && (
             <Checkbox
               id="restart-services-on-complete"
-              label="Restart affected services when complete"
+              label={_("Restart affected services when complete")}
               isChecked={restartServicesOnComplete}
               onChange={(_event, checked) => setRestartServicesOnComplete(checked)}
               className="pf-v6-u-mt-md"
@@ -2572,7 +2588,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
 
           <ExpandableLogViewer
             log={log}
-            placeholder="Starting upgrade…"
+            placeholder={_("Starting upgrade…")}
             isExpanded={isDetailsExpanded}
             onToggle={setIsDetailsExpanded}
             className="pf-v6-u-mt-md"
@@ -2581,11 +2597,11 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
 
         <ConfirmModal
           isOpen={cancelModalOpen}
-          title="Cancel upgrade?"
+          title={_("Cancel upgrade?")}
           severity={modifying ? "danger" : "warning"}
           commitVariant="danger"
-          commitLabel={modifying ? "Request cancellation" : "Cancel upgrade"}
-          cancelLabel="Continue upgrade"
+          commitLabel={modifying ? _("Request cancellation") : _("Cancel upgrade")}
+          cancelLabel={_("Continue upgrade")}
           onConfirm={confirmCancel}
           onClose={() => setCancelModalOpen(false)}
           commitLoading={isCancelling}
@@ -2594,16 +2610,19 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           {!modifying ? (
             <Content>
               <Content component={ContentVariants.p}>
-                The upgrade has not started modifying your system yet. It is safe to cancel now.
+                {_("The upgrade has not started modifying your system yet. It is safe to cancel now.")}
               </Content>
             </Content>
           ) : (
             <Content>
               <Content component={ContentVariants.p}>
-                <strong>Warning:</strong> The upgrade is currently {upgradeProgress.phase === "hooks" ? "running hooks" : "installing packages"}.
+                <strong>{_("Warning:")}</strong>{" "}
+                {upgradeProgress.phase === "hooks"
+                  ? _("The upgrade is currently running hooks.")
+                  : _("The upgrade is currently installing packages.")}
               </Content>
               <Content component={ContentVariants.p}>
-                Package changes and hooks will finish before cancellation completes.
+                {_("Package changes and hooks will finish before cancellation completes.")}
               </Content>
             </Content>
           )}
@@ -2617,14 +2636,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       <Card>
         <CardBody>
           {pageAlerts}
-          <EmptyState headingLevel="h2" icon={ExclamationCircleIcon} titleText="Updates not checked" status="warning">
+          <EmptyState headingLevel="h2" icon={ExclamationCircleIcon} titleText={_("Updates not checked")} status="warning">
             <EmptyStateBody>
-              The last check did not finish, so it is not known whether updates are available.
+              {_("The last check did not finish, so it is not known whether updates are available.")}
             </EmptyStateBody>
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="primary" onClick={checkForUpdates}>
-                  Check for updates
+                  {_("Check for updates")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -2640,14 +2659,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     const muted = (text: React.ReactNode) => <span className="pf-v6-u-color-200">{text}</span>;
     const blockedLinks = blockedServices.length > 0 && (
       <>
-        Restart outside Cockpit:{" "}
+        {_("Restart outside Cockpit:")}{" "}
         {blockedServices.map((svc, i) => (
           <React.Fragment key={svc.name}>
             {i > 0 && ", "}
             <Button
               variant="link"
               isInline
-              aria-label={`Open ${svc.name} in Services`}
+              aria-label={_("Open {name} in Services", { name: svc.name })}
               onClick={() => jumpToService(svc.name)}
             >
               {svc.name}
@@ -2661,10 +2680,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       switch (check) {
         case "reboot":
           return rebootStatus?.requires_reboot ? {
-            text: <><strong>{NOTICE_TITLE.reboot}.</strong> {rebootReason(rebootStatus)}</>,
+            text: <><strong>{_(NOTICE_TITLE.reboot)}.</strong> {rebootReason(rebootStatus)}</>,
             action: (
               <GatedButton gate={rebootMutation} variant="primary" icon={<PowerOffIcon />} onClick={() => setRebootConfirmOpen(true)}>
-                Reboot now
+                {_("Reboot now")}
               </GatedButton>
             ),
           } : null;
@@ -2675,8 +2694,8 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           return servicesStatus?.restart_required && servicesStatus.services.length > 0 ? {
             text: (
               <>
-                <strong>{NOTICE_TITLE.services}.</strong>{" "}
-                {safeServices.length > 0 && <>Safe to restart from Cockpit: {safeServices.map((svc) => svc.name).join(", ")}. </>}
+                <strong>{_(NOTICE_TITLE.services)}.</strong>{" "}
+                {safeServices.length > 0 && <>{_("Safe to restart from Cockpit: {services}.", { services: safeServices.map((svc) => svc.name).join(", ") })}{" "}</>}
                 {blockedLinks}
               </>
             ),
@@ -2700,7 +2719,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                 <PacnewFileList files={pacnewStatus.files} />
               </>
             ),
-            action: <GatedButton gate={reconciliationMutation} variant="secondary" onClick={() => setReconciliationOpen(true)}>Review configuration files</GatedButton>,
+            action: <GatedButton gate={reconciliationMutation} variant="secondary" onClick={() => setReconciliationOpen(true)}>{_("Review configuration files")}</GatedButton>,
           } : null;
         case "orphans": {
           const before = new Set(orphansBefore ?? []);
@@ -2709,19 +2728,22 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           if (added.length === 0 && !cache) return null;
           const cacheText = cache && (
             <>
-              The package cache holds up to {plural(cache.files, "old file")} ({formatSize(cache.bytes)}) beyond the newest{" "}
-              {plural(DEFAULT_KEEP_VERSIONS, "version")} of each package.
+              {_("The package cache holds up to {files} ({size}) beyond the newest {versions} of each package.", {
+                files: plural(cache.files, "old file"),
+                size: formatSize(cache.bytes),
+                versions: plural(DEFAULT_KEEP_VERSIONS, "version"),
+              })}
             </>
           );
           return {
             text: added.length > 0 ? (
               <>
-                <strong>The upgrade left {plural(added.length, "new orphan package")}.</strong>{" "}
-                <CollapsedNames names={added} noun="orphan packages" />
+                <strong>{_("The upgrade left {orphans}.", { orphans: plural(added.length, "new orphan package") })}</strong>{" "}
+                <CollapsedNames names={added} noun={_("orphan packages")} />
                 {cacheText && <> {cacheText}</>}
               </>
             ) : (
-              <><strong>Old package files can be deleted.</strong> {cacheText}</>
+              <><strong>{_("Old package files can be deleted.")}</strong> {cacheText}</>
             ),
             action: (
               <Flex spaceItems={{ default: "spaceItemsSm" }}>
@@ -2730,9 +2752,9 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                   variant="secondary"
                   onClick={() => setTidyPlan({ orphans: added, cache: cache ?? { files: 0, bytes: 0 } })}
                 >
-                  Tidy up
+                  {_("Tidy up")}
                 </GatedButton>
-                {added.length > 0 && onViewOrphans && <Button variant="link" onClick={onViewOrphans}>Review orphans</Button>}
+                {added.length > 0 && onViewOrphans && <Button variant="link" onClick={onViewOrphans}>{_("Review orphans")}</Button>}
               </Flex>
             ),
           };
@@ -2744,7 +2766,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       key: "skipped",
       text: (
         <>
-          <strong>Partial upgrade.</strong> Skipped: <CollapsedNames names={skipped} noun="skipped updates" />
+          <strong>{_("Partial upgrade.")}</strong> {_("Skipped:")} <CollapsedNames names={skipped} noun={_("skipped updates")} />
         </>
       ),
       action: (
@@ -2753,10 +2775,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           variant="secondary"
           isLoading={resuming}
           onClick={() => {
-            if (!resuming) resumeSelection(skipped, "None of the skipped updates are pending any more");
+            if (!resuming) resumeSelection(skipped, _("None of the skipped updates are pending any more"));
           }}
         >
-          Apply the {plural(skipped.length, "skipped update")}
+          {_("Apply the {updates}", { updates: plural(skipped.length, "skipped update") })}
         </GatedButton>
       ),
     } : null;
@@ -2764,10 +2786,10 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       const status = postChecks[check];
       const copy = CHECK_COPY[check];
       if (status === "pending") {
-        return { key: check, text: muted(<><Spinner size="sm" aria-hidden="true" /> {copy.checking}</>) };
+        return { key: check, text: muted(<><Spinner size="sm" aria-hidden="true" /> {_(copy.checking)}</>) };
       }
-      if (status === "failed") return { key: check, text: muted(copy.failed) };
-      return { key: check, ...(stepFor(check) ?? { text: muted(copy.clear) }) };
+      if (status === "failed") return { key: check, text: muted(_(copy.failed)) };
+      return { key: check, ...(stepFor(check) ?? { text: muted(_(copy.clear)) }) };
     }) : [];
     const rows = checkRows.length > 0 && skippedStep ? [skippedStep, ...checkRows] : checkRows;
     const nextSteps = rows.length > 0 && (
@@ -2776,7 +2798,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         className="pf-v6-u-mt-lg pf-v6-u-text-align-start"
         style={{ width: "100%", maxWidth: "46rem", marginInline: "auto" }}
       >
-        <Content component={ContentVariants.h3} id="updates-next-steps">Next steps</Content>
+        <Content component={ContentVariants.h3} id="updates-next-steps">{_("Next steps")}</Content>
         {servicesPartialAlert}
         <List isPlain isBordered aria-labelledby="updates-next-steps">
           {rows.map((row) => (
@@ -2799,18 +2821,19 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     return withDetails(
       <Card>
         <CardBody>
-          <EmptyState  headingLevel="h2" icon={CheckCircleIcon}  titleText="System updated">
+          <EmptyState  headingLevel="h2" icon={CheckCircleIcon}  titleText={_("System updated")}>
             <EmptyStateBody>
               {skipped.length > 0 ? (
                 <>
                   {done}.{" "}
-                  {plural(skipped.length, "update was", "updates were")} skipped.
-                  Partial upgrades are unsupported and may cause dependency issues.
+                  {_("{updates} skipped. Partial upgrades are unsupported and may cause dependency issues.", {
+                    updates: plural(skipped.length, "update was", "updates were"),
+                  })}
                 </>
               ) : held > 0 ? (
                 <>
                   {done}.{" "}
-                  {plural(held, "package is", "packages are")} ignored.
+                  {_("{packages} ignored.", { packages: plural(held, "package is", "packages are") })}
                 </>
               ) : `${done}.`}
             </EmptyStateBody>
@@ -2818,7 +2841,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             <EmptyStateFooter>
               <EmptyStateActions>
                 <Button variant="secondary" onClick={() => loadUpdates(true)}>
-                  Check again
+                  {_("Check again")}
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -2845,7 +2868,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       <>
         {skipLink}
         {pageAlerts}
-        <WarningsAlert title={warnings.length === 1 ? "Warning" : "Warnings"} warnings={warnings} />
+        <WarningsAlert title={warnings.length === 1 ? _("Warning") : _("Warnings")} warnings={warnings} />
         {newsErrorAlert}
         {securityStaleAlert}
         {newsAlerts}
@@ -2879,7 +2902,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                     variant="secondary"
                     onClick={() => setScheduleModalOpen(true)}
                   >
-                    Manage Schedule
+                    {_("Manage Schedule")}
                   </GatedButton>
                 </ToolbarItem>
                 <ToolbarItem>
@@ -2888,7 +2911,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                     variant="secondary"
                     onClick={() => openIgnoredModal()}
                   >
-                    Manage ignored{ignoredCount > 0 ? ` (${ignoredCount})` : ""}
+                    {ignoredCount > 0 ? _("Manage ignored ({count})", { count: ignoredCount }) : _("Manage ignored")}
                   </GatedButton>
                 </ToolbarItem>
                 <ToolbarItem>
@@ -2901,7 +2924,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                       handleRefresh();
                     }}
                   >
-                    Refresh
+                    {_("Refresh")}
                   </GatedButton>
                 </ToolbarItem>
                 {databaseAgeItem}
@@ -2920,9 +2943,9 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             >
               <EmptyStateBody>
                 {databaseTimes.oldestDatabaseAt === null
-                  ? "No newer packages in the package databases that have been synced."
-                  : <>{databaseAge(databaseTimes, "No newer packages found when last checked", "No newer packages in package databases from")}.</>}
-                {adminAllowed === false && " Turn on administrative access to check the mirrors for newer packages."}
+                  ? _("No newer packages in the package databases that have been synced.")
+                  : <>{databaseAge(databaseTimes, _("No newer packages found when last checked"), _("No newer packages in package databases from"))}.</>}
+                {adminAllowed === false && ` ${_("Turn on administrative access to check the mirrors for newer packages.")}`}
               </EmptyStateBody>
             </EmptyState>
           </CardBody>
@@ -2937,7 +2960,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
     <>
       {skipLink}
       {pageAlerts}
-      <WarningsAlert title={warnings.length === 1 ? "Warning" : "Warnings"} warnings={warnings} />
+      <WarningsAlert title={warnings.length === 1 ? _("Warning") : _("Warnings")} warnings={warnings} />
       {newsErrorAlert}
       {securityStaleAlert}
       {newsAlerts}
@@ -2946,7 +2969,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       {deselectedPackages.length > 0 && (
         <Alert
           variant="warning"
-          title="Partial upgrade"
+          title={_("Partial upgrade")}
           isInline
           className="pf-v6-u-mb-md"
           actionLinks={
@@ -2956,11 +2979,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                 applyButtonRef.current?.focus();
               }}
             >
-              Select all
+              {_("Select all")}
             </AlertActionLink>
           }
         >
-          Skipping {plural(deselectedPackages.length, "package")}. Partial upgrades are unsupported and may cause dependency issues.
+          {_("Skipping {packages}. Partial upgrades are unsupported and may cause dependency issues.", {
+            packages: plural(deselectedPackages.length, "package"),
+          })}
         </Alert>
       )}
       <SystemOverviewCard
@@ -2988,7 +3013,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           alignItems={{ default: "alignItemsCenter" }}
           className="pf-v6-u-mb-md pf-v6-u-font-size-sm"
         >
-          <FlexItem>{plural(heldPackages.length, "package", "packages")} ignored</FlexItem>
+          <FlexItem>{_("{packages} ignored", { packages: plural(heldPackages.length, "package", "packages") })}</FlexItem>
           <FlexItem>{manageIgnoredLink}</FlexItem>
         </Flex>
       )}
@@ -2996,16 +3021,17 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
       {allHeld ? withDetails(
         <Card>
           <CardBody>
-            <EmptyState headingLevel="h2" icon={ExclamationTriangleIcon} titleText="All available updates are ignored">
+            <EmptyState headingLevel="h2" icon={ExclamationTriangleIcon} titleText={_("All available updates are ignored")}>
               <EmptyStateBody>
-                {plural(heldPackages.length, "pending update is", "pending updates are")} excluded by your ignore settings.
-                Unignore a package to include it in an upgrade.
+                {_("{updates} excluded by your ignore settings. Unignore a package to include it in an upgrade.", {
+                  updates: plural(heldPackages.length, "pending update is", "pending updates are"),
+                })}
               </EmptyStateBody>
               <EmptyStateFooter>
                 <EmptyStateActions>
                   {manageIgnoredLink}
                   <GatedButton gate={refreshMutation} variant="secondary" onClick={checkForUpdates}>
-                    Check for updates
+                    {_("Check for updates")}
                   </GatedButton>
                 </EmptyStateActions>
               </EmptyStateFooter>
@@ -3017,8 +3043,11 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
         <div ref={listHeaderRef} id="updates-list-header" tabIndex={-1}>
           <CardHeader actions={{ actions: applyButton, hasNoOffset: true }}>
             <CardTitle>
-              {(selectedPackages.size).toLocaleString()} of {plural(updates.length, "update")} selected
-              {filteredUpdates.length !== updates.length && ` (${(filteredUpdates.length).toLocaleString()} shown)`}
+              {_("{selected} of {total} selected", {
+                selected: (selectedPackages.size).toLocaleString(),
+                total: plural(updates.length, "update"),
+              })}
+              {filteredUpdates.length !== updates.length && ` ${_("({shown} shown)", { shown: (filteredUpdates.length).toLocaleString() })}`}
             </CardTitle>
             <Content component={ContentVariants.small}>
               {formatTotalsLine(cardTotals)}
@@ -3033,11 +3062,11 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
             <ToolbarContent style={{ flexWrap: "wrap", rowGap: "0.5rem" }}>
               <ToolbarItem>
                 <SearchInput
-                  placeholder="Filter updates…"
+                  placeholder={_("Filter updates…")}
                   value={searchFilter}
                   onChange={(_event: React.SyntheticEvent, value: string) => setSearchFilter(value)}
                   onClear={() => setSearchFilter("")}
-                  aria-label="Filter updates"
+                  aria-label={_("Filter updates")}
                 />
               </ToolbarItem>
               {securityFilterOn && (
@@ -3048,7 +3077,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                     onClick={selectOnlyVisible}
                     isDisabled={visibleSelectable.length === 0}
                   >
-                    Select only these ({visibleSelectable.length.toLocaleString()})
+                    {_("Select only these ({count})", { count: visibleSelectable.length.toLocaleString() })}
                   </Button>
                 </ToolbarItem>
               )}
@@ -3067,14 +3096,14 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                         ref={toggleRef}
                         onClick={() => setRepoSelectOpen(!repoSelectOpen)}
                         isExpanded={repoSelectOpen}
-                        aria-label="Filter by repository"
+                        aria-label={_("Filter by repository")}
                       >
-                        {repoFilter === "all" ? "All repositories" : repoFilter}
+                        {repoFilter === "all" ? _("All repositories") : repoFilter}
                       </MenuToggle>
                     )}
                   >
                     <SelectList>
-                      <SelectOption value="all">All repositories</SelectOption>
+                      <SelectOption value="all">{_("All repositories")}</SelectOption>
                       {repositories.map((repo) => (
                         <SelectOption key={repo} value={repo}>
                           {repo}
@@ -3101,7 +3130,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                   variant="secondary"
                   onClick={() => setScheduleModalOpen(true)}
                 >
-                  Manage Schedule
+                  {_("Manage Schedule")}
                 </GatedButton>
               </ToolbarItem>
               <ToolbarItem>
@@ -3110,7 +3139,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                   variant="secondary"
                   onClick={() => openIgnoredModal()}
                 >
-                  Manage ignored{ignoredCount > 0 ? ` (${ignoredCount})` : ""}
+                  {ignoredCount > 0 ? _("Manage ignored ({count})", { count: ignoredCount }) : _("Manage ignored")}
                 </GatedButton>
               </ToolbarItem>
               <ToolbarItem>
@@ -3123,7 +3152,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                     handleRefresh();
                   }}
                 >
-                  Refresh
+                  {_("Refresh")}
                 </GatedButton>
               </ToolbarItem>
               {databaseAgeItem}
@@ -3131,33 +3160,33 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
           </Toolbar>
 
         <div style={{ overflowX: "auto", width: "100%", WebkitOverflowScrolling: "touch" }}>
-        <Table aria-label="Available updates" isStriped variant="compact" ref={tableRef} style={{ tableLayout: "auto", minWidth: "100%" }}>
+        <Table aria-label={_("Available updates")} isStriped variant="compact" ref={tableRef} style={{ tableLayout: "auto", minWidth: "100%" }}>
           <Thead>
             <Tr>
-              <Th screenReaderText="Select" style={{ width: "40px" }}>
+              <Th screenReaderText={_("Select")} style={{ width: "40px" }}>
                 <Checkbox
                   id="select-all-updates"
                   isChecked={areAllSelected}
                   onChange={(_event, checked) => checked ? selectAllPackages() : deselectAllPackages()}
-                  aria-label={`Select all ${plural(selectableCount, "update")}`}
+                  aria-label={_("Select all {updates}", { updates: plural(selectableCount, "update") })}
                 />
               </Th>
-              <Th sort={getSortParams("name")} style={{ minWidth: "140px" }}>Package</Th>
-              <Th sort={getSortParams("repo")} style={{ width: "90px", whiteSpace: "nowrap" }}>Repository</Th>
-              <Th style={{ minWidth: "160px" }}>Version</Th>
-              <Th sort={getSortParams("download")} style={{ width: "90px", whiteSpace: "nowrap" }}>Download</Th>
-              <Th sort={getSortParams("installed")} style={{ width: "90px", whiteSpace: "nowrap" }}>Installed</Th>
+              <Th sort={getSortParams("name")} style={{ minWidth: "140px" }}>{_("Package")}</Th>
+              <Th sort={getSortParams("repo")} style={{ width: "90px", whiteSpace: "nowrap" }}>{_("Repository")}</Th>
+              <Th style={{ minWidth: "160px" }}>{_("Version")}</Th>
+              <Th sort={getSortParams("download")} style={{ width: "90px", whiteSpace: "nowrap" }}>{_("Download")}</Th>
+              <Th sort={getSortParams("installed")} style={{ width: "90px", whiteSpace: "nowrap" }}>{_("Installed")}</Th>
               <Th
                 sort={getSortParams("net")}
                 style={{ width: "90px", whiteSpace: "nowrap" }}
                 info={{
-                  popover: "Change in installed size after this update. + means the package grows, \u2212 means it shrinks.",
-                  ariaLabel: "More information about Net size",
+                  popover: _("Change in installed size after this update. + means the package grows, \u2212 means it shrinks."),
+                  ariaLabel: _("More information about Net size"),
                 }}
               >
-                Net
+                {_("Net")}
               </Th>
-              <Th screenReaderText="Actions" style={{ width: "48px" }} />
+              <Th screenReaderText={_("Actions")} style={{ width: "48px" }} />
             </Tr>
           </Thead>
           <Tbody>
@@ -3184,13 +3213,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                   }}
                 >
                   <RowSelectCell
-                    label={`Select ${update.name}`}
+                    label={_("Select {name}", { name: update.name })}
                     isSelected={isSelected}
                     isDisabled={isIgnored}
-                    description={isIgnored ? "Ignored during upgrades" : undefined}
+                    description={isIgnored ? _("Ignored during upgrades") : undefined}
                     onSelect={() => togglePackageSelection(update.name)}
                   />
-                  <Td dataLabel="Package" style={{ verticalAlign: "middle", minWidth: "140px", wordBreak: "break-word" }}>
+                  <Td dataLabel={_("Package")} style={{ verticalAlign: "middle", minWidth: "140px", wordBreak: "break-word" }}>
                     <div style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: "0.35rem" }}>
                       <Button
                         variant="link"
@@ -3202,7 +3231,7 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                         {update.name}
                       </Button>
                       {newNames.has(update.name) && (
-                        <Label color="blue" isCompact>New</Label>
+                        <Label color="blue" isCompact>{_("New")}</Label>
                       )}
                       {isIgnored && (
                         <IgnoredLabel name={update.name} gate={ignoredMutation.reason} onOpen={() => openIgnoredModal(update.name)} />
@@ -3212,13 +3241,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                       )}
                     </div>
                   </Td>
-                  <Td dataLabel="Repository" style={{ verticalAlign: "middle", whiteSpace: "nowrap" }}>
+                  <Td dataLabel={_("Repository")} style={{ verticalAlign: "middle", whiteSpace: "nowrap" }}>
                     <Label isCompact color={update.repository === "aur" ? "purple" : "grey"}>
                       {update.repository}
                     </Label>
                   </Td>
                   <Td
-                    dataLabel="Version"
+                    dataLabel={_("Version")}
                     style={{
                       verticalAlign: "middle",
                       minWidth: "160px",
@@ -3229,13 +3258,13 @@ const UpdatesViewContent: React.FC<UpdatesViewProps> = ({
                   >
                     {update.current_version} {"\u2192"} {update.new_version}
                   </Td>
-                  <Td dataLabel="Download" style={{ verticalAlign: "middle", whiteSpace: "nowrap", fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontSize: "0.8125rem", color: "var(--pf-t--global--text--color--subtle)" }}>
+                  <Td dataLabel={_("Download")} style={{ verticalAlign: "middle", whiteSpace: "nowrap", fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontSize: "0.8125rem", color: "var(--pf-t--global--text--color--subtle)" }}>
                     {formatSize(update.download_size)}
                   </Td>
-                  <Td dataLabel="Installed size" style={{ verticalAlign: "middle", whiteSpace: "nowrap", fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontSize: "0.8125rem", color: "var(--pf-t--global--text--color--subtle)" }}>
+                  <Td dataLabel={_("Installed size")} style={{ verticalAlign: "middle", whiteSpace: "nowrap", fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontSize: "0.8125rem", color: "var(--pf-t--global--text--color--subtle)" }}>
                     {formatSize(update.new_size)}
                   </Td>
-                  <Td dataLabel="Net" style={{ verticalAlign: "middle", whiteSpace: "nowrap", fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontSize: "0.8125rem", fontWeight: 500, color: netSize > 0 ? "var(--pf-t--global--color--status--danger--default)" : netSize < 0 ? "var(--pf-t--global--color--status--success--default)" : "var(--pf-t--global--text--color--subtle)" }}>
+                  <Td dataLabel={_("Net")} style={{ verticalAlign: "middle", whiteSpace: "nowrap", fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontSize: "0.8125rem", fontWeight: 500, color: netSize > 0 ? "var(--pf-t--global--color--status--danger--default)" : netSize < 0 ? "var(--pf-t--global--color--status--success--default)" : "var(--pf-t--global--text--color--subtle)" }}>
                     {netSize > 0 && <ArrowUpIcon style={{ marginRight: "0.25rem" }} />}
                     {netSize < 0 && <ArrowDownIcon style={{ marginRight: "0.25rem" }} />}
                     {signedSize(netSize)}

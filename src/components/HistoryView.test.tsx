@@ -1063,7 +1063,7 @@ describe("HistoryView", () => {
     });
   });
 
-  it("renders AUR operations history card when AUR entries exist", async () => {
+  it("shows AUR operations in the AUR tab without cluttering Pacman history", async () => {
     mockGetAurHistory.mockResolvedValueOnce({
       entries: [
         {
@@ -1081,8 +1081,13 @@ describe("HistoryView", () => {
       total: 1,
     });
     render(<HistoryView />);
-    expect(await screen.findByText("AUR Operations History")).toBeInTheDocument();
-    expect(screen.getByText("lib32-imlib2")).toBeInTheDocument();
+    const pacmanTab = await screen.findByRole("tab", { name: /^Pacman$/i });
+    const aurTab = screen.getByRole("tab", { name: /AUR/i });
+    expect(pacmanTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("lib32-imlib2")).not.toBeInTheDocument();
+
+    fireEvent.click(aurTab);
+    expect(await screen.findByText("lib32-imlib2")).toBeInTheDocument();
     expect(screen.getByText("Failed (1)")).toBeInTheDocument();
   });
 });

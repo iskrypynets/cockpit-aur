@@ -23,7 +23,8 @@ import {
 import type { ConfigFileEditor, OutsideNotice } from "../hooks/useConfigFileEditor";
 import type { MutationGate } from "../hooks/useMutationGate";
 import { useBackdropClose } from "../hooks/useBackdropClose";
-import { plural, sanitizeErrorMessage } from "../utils";
+import { _ } from "../i18n";
+import { sanitizeErrorMessage } from "../utils";
 import { GatedButton } from "./GatedButton";
 import { RefreshFailedAlert } from "./LoadErrorState";
 import { UndoAlert } from "./UndoAlert";
@@ -54,7 +55,7 @@ export function ConfigWriteAlerts<T>({
     saveError, configChanged, restoreError, reapplied, lastWrite, discarded, outsideChange,
     outsideNotice, refreshError, restoreConflict,
   } = editor;
-  const sources = `for example ${editor.changeSources}`;
+  const sources = _("for example {sources}", { sources: editor.changeSources });
   const showNoticeChanges = outsideNotice !== null && expandedNotice === outsideNotice;
   useBackdropClose(forceOpen, editor.closeForceSave);
   useBackdropClose(restoreConflict !== null, editor.cancelRestore);
@@ -71,27 +72,29 @@ export function ConfigWriteAlerts<T>({
         <Alert
           variant="danger"
           isInline
-          title={configChanged ? `${editor.file} changed since you started editing` : notSavedTitle}
+          title={configChanged ? _("{file} changed since you started editing", { file: editor.file }) : notSavedTitle}
           className="pf-v6-u-mb-md"
           actionLinks={configChanged ? (
             <>
               <Button variant="link" isInline onClick={editor.reapply}>
-                Reload and reapply my {plural(editor.pendingChanges.length, "change")}
+                {editor.pendingChanges.length === 1
+                  ? _("Reload and reapply my {count} change", { count: editor.pendingChanges.length })
+                  : _("Reload and reapply my {count} changes", { count: editor.pendingChanges.length })}
               </Button>
               <GatedButton disabledReason={saveBlockedReason} variant="link" isInline onClick={editor.openForceSave}>
-                Save my version anyway
+                {_("Save my version anyway")}
               </GatedButton>
             </>
           ) : (
             <GatedButton disabledReason={saveBlockedReason} variant="link" isInline onClick={() => editor.save()}>
-              Try again
+              {_("Try again")}
             </GatedButton>
           )}
         >
           {configChanged
-            ? `The change may come from this page or elsewhere (${sources}). Nothing was written. Reapplying reads the file as it is now and makes your changes again on top of it.`
+            ? _("The change may come from this page or elsewhere ({sources}). Nothing was written. Reapplying reads the file as it is now and makes your changes again on top of it.", { sources })
             : sanitizeErrorMessage(saveError.message)}{" "}
-          Your changes are still here.
+          {_("Your changes are still here.")}
           <ErrorDetails details={saveError.details} />
         </Alert>
       )}
@@ -99,7 +102,9 @@ export function ConfigWriteAlerts<T>({
         <RefreshFailedAlert
           what={fileLabel}
           error={editor.hasChanges
-            ? `${refreshError} Your ${plural(editor.pendingChanges.length, "unsaved change")} ${editor.pendingChanges.length === 1 ? "is" : "are"} still here.`
+            ? (editor.pendingChanges.length === 1
+              ? _("{error} Your {count} unsaved change is still here.", { error: refreshError, count: editor.pendingChanges.length })
+              : _("{error} Your {count} unsaved changes are still here.", { error: refreshError, count: editor.pendingChanges.length }))
             : refreshError}
           details={editor.refreshErrorDetails}
           onRetry={editor.retryRefresh}
@@ -110,9 +115,9 @@ export function ConfigWriteAlerts<T>({
           variant="info"
           isInline
           isPlain
-          title={`${fileLabel} changed at ${timeOf(outsideNotice.at)}`}
+          title={_("{file} changed at {time}", { file: fileLabel, time: timeOf(outsideNotice.at) })}
           className="pf-v6-u-mb-md"
-          actionClose={<AlertActionCloseButton title={`${fileLabel} changed`} onClose={editor.dismissOutsideNotice} />}
+          actionClose={<AlertActionCloseButton title={_("{file} changed", { file: fileLabel })} onClose={editor.dismissOutsideNotice} />}
           actionLinks={outsideNotice.changes.length > 0 ? (
             <Button
               variant="link"
@@ -121,12 +126,12 @@ export function ConfigWriteAlerts<T>({
               aria-controls={noticeChangesId}
               onClick={() => setExpandedNotice(showNoticeChanges ? null : outsideNotice)}
             >
-              {showNoticeChanges ? "Hide changes" : "Show changes"}
+              {showNoticeChanges ? _("Hide changes") : _("Show changes")}
             </Button>
           ) : undefined}
         >
-          The table shows the file as it is now ({sources}).
-          {outsideNotice.changes.length === 0 && " The change is in lines this page does not show, such as comments or options."}
+          {_("The table shows the file as it is now ({sources}).", { sources })}
+          {outsideNotice.changes.length === 0 && ` ${_("The change is in lines this page does not show, such as comments or options.")}`}
           <div id={noticeChangesId} hidden={!showNoticeChanges}>
             <List className="pf-v6-u-mt-sm">
               {outsideNotice.changes.map((c) => <ListItem key={c}>{c}</ListItem>)}
@@ -138,16 +143,16 @@ export function ConfigWriteAlerts<T>({
         <Alert
           variant="danger"
           isInline
-          title={`${editor.file} not restored`}
+          title={_("{file} not restored", { file: editor.file })}
           className="pf-v6-u-mb-md"
-          actionClose={<AlertActionCloseButton title={`${editor.file} not restored`} onClose={editor.dismissRestoreError} />}
+          actionClose={<AlertActionCloseButton title={_("{file} not restored", { file: editor.file })} onClose={editor.dismissRestoreError} />}
           actionLinks={
             <GatedButton gate={restoreGate} disabledReason={editor.lockReason} variant="link" isInline onClick={editor.retryRestore}>
-              Try again
+              {_("Try again")}
             </GatedButton>
           }
         >
-          {sanitizeErrorMessage(restoreError.message)} The file was not changed.
+          {_("{message} The file was not changed.", { message: sanitizeErrorMessage(restoreError.message) })}
           <ErrorDetails details={restoreError.details} />
         </Alert>
       )}
@@ -157,27 +162,34 @@ export function ConfigWriteAlerts<T>({
             variant={reapplied.skipped.length > 0 ? "warning" : "info"}
             isInline
             title={reapplied.outside
-              ? `${fileLabel} changed since you started editing`
+              ? _("{file} changed since you started editing", { file: fileLabel })
               : reapplied.skipped.length > 0
-                ? `${plural(reapplied.skipped.length, "change")} no longer ${reapplied.skipped.length === 1 ? "applies" : "apply"}`
-                : `Reapplied ${plural(reapplied.applied, "change")} to the current file`}
+                ? (reapplied.skipped.length === 1
+                  ? _("{count} change no longer applies", { count: reapplied.skipped.length })
+                  : _("{count} changes no longer apply", { count: reapplied.skipped.length }))
+                : (reapplied.applied === 1
+                  ? _("Reapplied {count} change to the current file", { count: reapplied.applied })
+                  : _("Reapplied {count} changes to the current file", { count: reapplied.applied }))}
             className="pf-v6-u-mb-md"
             actionClose={<AlertActionCloseButton onClose={editor.dismissReapplied} />}
           >
             {reapplied.outside && (
               <Content component={ContentVariants.p} className="pf-v6-u-mb-sm">
-                The change may come from this page or elsewhere ({sources}).
+                {_("The change may come from this page or elsewhere ({sources}).", { sources })}
               </Content>
             )}
             {reapplied.outside && reapplied.applied > 0 && (
               <Content component={ContentVariants.p} className="pf-v6-u-mb-sm">
-                Your {plural(reapplied.applied, "change")} {reapplied.applied === 1 ? "was" : "were"} reapplied
-                to the file as it is now.
+                {reapplied.applied === 1
+                  ? _("Your {count} change was reapplied to the file as it is now.", { count: reapplied.applied })
+                  : _("Your {count} changes were reapplied to the file as it is now.", { count: reapplied.applied })}
               </Content>
             )}
             {reapplied.outside && reapplied.skipped.length > 0 && (
               <Content component={ContentVariants.p}>
-                {plural(reapplied.skipped.length, "change")} no longer {reapplied.skipped.length === 1 ? "applies" : "apply"}:
+                {reapplied.skipped.length === 1
+                  ? _("{count} change no longer applies:", { count: reapplied.skipped.length })
+                  : _("{count} changes no longer apply:", { count: reapplied.skipped.length })}
               </Content>
             )}
             {reapplied.skipped.length > 0 && (
@@ -186,20 +198,22 @@ export function ConfigWriteAlerts<T>({
               </List>
             )}
             {reapplied.applied === 0
-              ? "Nothing is left to save."
+              ? _("Nothing is left to save.")
               : !reapplied.outside &&
-                `${plural(reapplied.applied, "change")} ${reapplied.applied === 1 ? "is" : "are"} ready to save on top of the current file.`}
+                (reapplied.applied === 1
+                  ? _("{count} change is ready to save on top of the current file.", { count: reapplied.applied })
+                  : _("{count} changes are ready to save on top of the current file.", { count: reapplied.applied }))}
           </Alert>
         </div>
       )}
       <UndoAlert
         variant={discarded ? "info" : "success"}
-        title={discarded ? "Changes discarded" : lastWrite?.title ?? null}
+        title={discarded ? _("Changes discarded") : lastWrite?.title ?? null}
         onUndo={discarded ? editor.undoDiscard : lastWrite?.backupTimestamp != null && lastWrite.revision ? editor.undo : undefined}
         gate={discarded ? undefined : restoreGate}
         disabledReason={discarded
-          ? editor.hasChanges && "You have made new changes since discarding"
-          : editor.hasChanges ? "Save or discard your changes first" : editor.lockReason}
+          ? editor.hasChanges && _("You have made new changes since discarding")
+          : editor.hasChanges ? _("Save or discard your changes first") : editor.lockReason}
         onClose={discarded ? editor.dismissDiscarded : editor.dismissLastWrite}
       />
       <Modal
@@ -208,39 +222,39 @@ export function ConfigWriteAlerts<T>({
         onClose={editor.closeForceSave}
         aria-labelledby={forceTitleId}
       >
-        <ModalHeader title={`Replace ${fileLabel}?`} labelId={forceTitleId} titleIconVariant="warning" />
+        <ModalHeader title={_("Replace {file}?", { file: fileLabel })} labelId={forceTitleId} titleIconVariant="warning" />
         <ModalBody>
           <Content component={ContentVariants.p}>
-            <code>{editor.file}</code> changed since you started editing ({sources}). Saving your version
-            replaces those changes. The current file is backed up first.
+            <code>{editor.file}</code>{" "}
+            {_("changed since you started editing ({sources}). Saving your version replaces those changes. The current file is backed up first.", { sources })}
           </Content>
           {outsideChange?.status === "loading" ? (
-            <Spinner size="md" aria-label={`Reading ${editor.file}`} />
+            <Spinner size="md" aria-label={_("Reading {file}", { file: editor.file })} />
           ) : outsideChange?.status === "failed" ? (
             <>
               <Content component={ContentVariants.p}>
-                The current file could not be read: {sanitizeErrorMessage(outsideChange.message)}
+                {_("The current file could not be read: {message}", { message: sanitizeErrorMessage(outsideChange.message) })}
               </Content>
               <ErrorDetails details={outsideChange.details} />
             </>
           ) : outsideChange?.status === "ready" && outsideChange.changes.length > 0 ? (
             <>
-              <Content component={ContentVariants.p}>Changed since you started editing:</Content>
+              <Content component={ContentVariants.p}>{_("Changed since you started editing:")}</Content>
               <List>
                 {outsideChange.changes.map((c) => <ListItem key={c}>{c}</ListItem>)}
               </List>
             </>
           ) : outsideChange?.status === "ready" ? (
             <Content component={ContentVariants.p}>
-              The outside change is in lines this page does not show, such as comments or options.
+              {_("The outside change is in lines this page does not show, such as comments or options.")}
             </Content>
           ) : null}
         </ModalBody>
         <ModalFooter>
-          <GatedButton disabledReason={saveBlockedReason ?? (outsideChange?.status !== "ready" ? "Read the current file before replacing it" : null)} variant="danger" onClick={editor.forceSave}>
-            Replace {fileLabel}
+          <GatedButton disabledReason={saveBlockedReason ?? (outsideChange?.status !== "ready" ? _("Read the current file before replacing it") : null)} variant="danger" onClick={editor.forceSave}>
+            {_("Replace {file}", { file: fileLabel })}
           </GatedButton>
-          <Button variant="link" onClick={editor.closeForceSave}>Cancel</Button>
+          <Button variant="link" onClick={editor.closeForceSave}>{_("Cancel")}</Button>
         </ModalFooter>
       </Modal>
       <Modal
@@ -249,22 +263,22 @@ export function ConfigWriteAlerts<T>({
         onClose={editor.cancelRestore}
         aria-labelledby={restoreTitleId}
       >
-        <ModalHeader title={`Restore over the changed ${fileLabel}?`} labelId={restoreTitleId} titleIconVariant="warning" />
+        <ModalHeader title={_("Restore over the changed {file}?", { file: fileLabel })} labelId={restoreTitleId} titleIconVariant="warning" />
         <ModalBody>
           <Content component={ContentVariants.p}>
-            <code>{editor.file}</code> changed since this page last read it ({sources}).
-            Restoring replaces these changes:
+            <code>{editor.file}</code>{" "}
+            {_("changed since this page last read it ({sources}). Restoring replaces these changes:", { sources })}
           </Content>
           <List className="pf-v6-u-my-sm">
             {restoreConflict?.changes.map((c) => <ListItem key={c}>{c}</ListItem>)}
           </List>
-          <Content component={ContentVariants.p}>The current file is backed up first.</Content>
+          <Content component={ContentVariants.p}>{_("The current file is backed up first.")}</Content>
         </ModalBody>
         <ModalFooter>
           <GatedButton gate={restoreGate} disabledReason={editor.lockReason} variant="danger" onClick={editor.confirmRestore}>
-            Replace changes and restore
+            {_("Replace changes and restore")}
           </GatedButton>
-          <Button variant="link" onClick={editor.cancelRestore}>Cancel</Button>
+          <Button variant="link" onClick={editor.cancelRestore}>{_("Cancel")}</Button>
         </ModalFooter>
       </Modal>
     </>
@@ -291,7 +305,7 @@ export function ConfigPendingChanges<T>({ editor, renderText, textCaption, onDis
     >
       <FlexItem grow={{ default: "grow" }}>
         <ExpandableSection
-          toggleText={`Pending changes (${n})`}
+          toggleText={_("Pending changes ({count})", { count: n })}
           isExpanded={expanded ?? n <= 5}
           onToggle={(_event, value) => setExpanded(value)}
         >
@@ -301,7 +315,7 @@ export function ConfigPendingChanges<T>({ editor, renderText, textCaption, onDis
             ))}
           </List>
           <ExpandableSection
-            toggleText="View result as text"
+            toggleText={_("View result as text")}
             isExpanded={textExpanded}
             onToggle={(_event, value) => setTextExpanded(value)}
             className="pf-v6-u-mt-sm"
@@ -317,7 +331,7 @@ export function ConfigPendingChanges<T>({ editor, renderText, textCaption, onDis
       </FlexItem>
       <FlexItem>
         <GatedButton variant="link" disabledReason={editor.lockReason} onClick={onDiscard}>
-          Discard changes
+          {_("Discard changes")}
         </GatedButton>
       </FlexItem>
     </Flex>
@@ -341,18 +355,21 @@ export const RestoreGuardModal: React.FC<RestoreGuardModalProps> = ({
   useBackdropClose(isOpen, onCancel);
   return (
     <Modal variant={ModalVariant.small} isOpen={isOpen} onClose={onCancel} aria-labelledby={titleId}>
-      <ModalHeader title={`Restore ${fileLabel} backup?`} labelId={titleId} titleIconVariant="warning" />
+      <ModalHeader title={_("Restore {file} backup?", { file: fileLabel })} labelId={titleId} titleIconVariant="warning" />
       <ModalBody>
-        Your {plural(changes.length, "unsaved change")} to {fileLabel} will be lost:
+        {changes.length === 1
+          ? _("Your {count} unsaved change to {file} will be lost:", { count: changes.length, file: fileLabel })
+          : _("Your {count} unsaved changes to {file} will be lost:", { count: changes.length, file: fileLabel })}
         <List className="pf-v6-u-my-sm">
           {changes.map((change) => <ListItem key={change}>{change}</ListItem>)}
         </List>
-        The current {file} is backed up first
-        {backupDate ? `, then replaced with the backup from ${backupDate}.` : "."}
+        {backupDate
+          ? _("The current {file} is backed up first, then replaced with the backup from {date}.", { file, date: backupDate })
+          : _("The current {file} is backed up first.", { file })}
       </ModalBody>
       <ModalFooter>
-        <Button variant="danger" onClick={onConfirm}>Discard changes and restore</Button>
-        <Button variant="link" onClick={onCancel}>Cancel</Button>
+        <Button variant="danger" onClick={onConfirm}>{_("Discard changes and restore")}</Button>
+        <Button variant="link" onClick={onCancel}>{_("Cancel")}</Button>
       </ModalFooter>
     </Modal>
   );

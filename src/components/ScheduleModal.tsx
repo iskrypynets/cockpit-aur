@@ -52,7 +52,8 @@ import {
 import type { ScheduledCurrentRun } from "../bindings";
 import { TimeAgo } from "./TimeAgo";
 import { ErrorAlert } from "./ErrorAlert";
-import { plural, sanitizeErrorMessage } from "../utils";
+import { _ } from "../i18n";
+import { sanitizeErrorMessage } from "../utils";
 
 /**
  * A run's wall-clock time. `null` means the record predates the field, or the
@@ -92,10 +93,10 @@ function runStatus(run: ScheduledRunEntry): ScheduledRunStatus {
 }
 
 export function runPackages(run: ScheduledRunEntry): string {
-  if (run.packages_upgraded === null || run.packages_checked === null) return "Unknown";
+  if (run.packages_upgraded === null || run.packages_checked === null) return _("Unknown");
   return run.packages_upgraded > 0
-    ? `${run.packages_upgraded.toLocaleString()} upgraded`
-    : `${run.packages_checked.toLocaleString()} checked`;
+    ? _("{count} upgraded", { count: run.packages_upgraded.toLocaleString() })
+    : _("{count} checked", { count: run.packages_checked.toLocaleString() });
 }
 
 function runReason(run: ScheduledRunEntry): string {
@@ -109,11 +110,11 @@ export const RunStatus: React.FC<{ run: ScheduledRunEntry }> = ({ run }) => {
       <FlexItem>
         <Icon color={`var(--pf-t--global--icon--color--status--${token}--default)`} />
       </FlexItem>
-      <FlexItem>{label}</FlexItem>
+      <FlexItem>{_(label)}</FlexItem>
       {run.removed_stale_lock && (
         <FlexItem>
           <Label color="orange" isCompact>
-            Recovered
+            {_("Recovered")}
           </Label>
         </FlexItem>
       )}
@@ -127,13 +128,13 @@ export const RunDetails: React.FC<{ run: ScheduledRunEntry }> = ({ run }) => {
     <Content>
       {reason && (
         <Content component={ContentVariants.p}>
-          {runStatus(run) === "failed" ? "Error: " : "Details: "}
+          {runStatus(run) === "failed" ? _("Error: ") : _("Details: ")}
           {reason}
         </Content>
       )}
       {run.removed_stale_lock && (
         <Content component={ContentVariants.p}>
-          Cleared a leftover pacman lock that no process was holding.
+          {_("Cleared a leftover pacman lock that no process was holding.")}
         </Content>
       )}
     </Content>
@@ -205,7 +206,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
         setCustomSchedule(response.schedule);
       }
     } catch (ex) {
-      setError({ title: "Could not load the schedule", message: ex instanceof Error ? ex.message : String(ex), code: ex instanceof BackendError ? ex.code : undefined, details: ex instanceof BackendError ? ex.details : undefined });
+      setError({ title: _("Could not load the schedule"), message: ex instanceof Error ? ex.message : String(ex), code: ex instanceof BackendError ? ex.code : undefined, details: ex instanceof BackendError ? ex.details : undefined });
     } finally {
       setLoading(false);
     }
@@ -268,7 +269,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       onSaved?.(response.message);
       onClose();
     } catch (ex) {
-      setError({ title: "Could not save the schedule", message: ex instanceof Error ? ex.message : String(ex), code: ex instanceof BackendError ? ex.code : undefined, details: ex instanceof BackendError ? ex.details : undefined });
+      setError({ title: _("Could not save the schedule"), message: ex instanceof Error ? ex.message : String(ex), code: ex instanceof BackendError ? ex.code : undefined, details: ex instanceof BackendError ? ex.details : undefined });
     } finally {
       setSaving(false);
     }
@@ -317,10 +318,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       onClose={requestClose}
       aria-labelledby={titleId}
     >
-      <ModalHeader title="Scheduled upgrades" labelId={titleId} />
+      <ModalHeader title={_("Scheduled upgrades")} labelId={titleId} />
       <ModalBody>
         {loading ? (
-          <EmptyState headingLevel="h2" icon={Spinner} titleText="Loading schedule configuration" />
+          <EmptyState headingLevel="h2" icon={Spinner} titleText={_("Loading schedule configuration")} />
         ) : (
           <>
             {error && (
@@ -335,21 +336,21 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               />
             )}
 
-            <FormGroup label="Enable scheduled upgrades" fieldId="schedule-enabled">
+            <FormGroup label={_("Enable scheduled upgrades")} fieldId="schedule-enabled">
               <Switch
                 id="schedule-enabled"
                 isChecked={enabled}
                 onChange={(_event, checked) => setEnabled(checked)}
-                label={enabled ? "Enabled" : "Disabled"}
+                label={enabled ? _("Enabled") : _("Disabled")}
               />
               <HelperText>
                 <HelperTextItem>
-                  When enabled, the system will automatically check for and apply updates according to the schedule.
+                  {_("When enabled, the system will automatically check for and apply updates according to the schedule.")}
                 </HelperTextItem>
               </HelperText>
             </FormGroup>
 
-            <FormGroup label="Mode" fieldId="schedule-mode" className="pf-v6-u-mt-md">
+            <FormGroup label={_("Mode")} fieldId="schedule-mode" className="pf-v6-u-mt-md">
               <FormSelect
                 id="schedule-mode"
                 value={mode}
@@ -360,20 +361,20 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                   <FormSelectOption
                     key={option.value}
                     value={option.value}
-                    label={option.label}
+                    label={_(option.label)}
                   />
                 ))}
               </FormSelect>
               <HelperText>
                 <HelperTextItem>
                   {mode === "upgrade"
-                    ? "Safe updates will be applied automatically. Updates requiring manual intervention will be skipped."
-                    : "Only logs available updates to the journal without applying them."}
+                    ? _("Safe updates will be applied automatically. Updates requiring manual intervention will be skipped.")
+                    : _("Only logs available updates to the journal without applying them.")}
                 </HelperTextItem>
               </HelperText>
             </FormGroup>
 
-            <FormGroup label="Schedule" fieldId="schedule-preset" className="pf-v6-u-mt-md">
+            <FormGroup label={_("Schedule")} fieldId="schedule-preset" className="pf-v6-u-mt-md">
               <FormSelect
                 id="schedule-preset"
                 value={schedulePreset}
@@ -381,14 +382,14 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                 isDisabled={!enabled}
               >
                 {SCHEDULE_PRESETS.map((preset) => (
-                  <FormSelectOption key={preset.value} value={preset.value} label={preset.label} />
+                  <FormSelectOption key={preset.value} value={preset.value} label={_(preset.label)} />
                 ))}
               </FormSelect>
             </FormGroup>
 
             {schedulePreset === "custom" && (
               <FormGroup
-                label="Custom schedule (systemd OnCalendar format)"
+                label={_("Custom schedule (systemd OnCalendar format)")}
                 fieldId="schedule-custom"
                 className="pf-v6-u-mt-md"
               >
@@ -401,7 +402,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                 />
                 <HelperText>
                   <HelperTextItem>
-                    {'Examples: "*-*-* 04:00:00" (daily at 4am), "Mon *-*-* 03:00:00" (weekly on Monday at 3am)'}
+                    {_('Examples: "*-*-* 04:00:00" (daily at 4am), "Mon *-*-* 03:00:00" (weekly on Monday at 3am)')}
                   </HelperTextItem>
                 </HelperText>
               </FormGroup>
@@ -409,7 +410,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
             {mode === "upgrade" && (
               <FormGroup
-                label="Maximum packages per upgrade"
+                label={_("Maximum packages per upgrade")}
                 fieldId="schedule-max-packages"
                 className="pf-v6-u-mt-md"
               >
@@ -428,50 +429,52 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                 <HelperText>
                   <HelperTextItem>
                     {maxPackages === 0
-                      ? "No limit - all available updates will be applied."
-                      : `Upgrades with more than ${plural(maxPackages, "package")} will be skipped as a safety measure.`}
+                      ? _("No limit - all available updates will be applied.")
+                      : maxPackages === 1
+                        ? _("Upgrades with more than {count} package will be skipped as a safety measure.", { count: maxPackages })
+                        : _("Upgrades with more than {count} packages will be skipped as a safety measure.", { count: maxPackages })}
                   </HelperTextItem>
                 </HelperText>
               </FormGroup>
             )}
 
             {config?.timer_error && (
-              <Alert isInline variant="warning" title="Timer status unavailable">
+              <Alert isInline variant="warning" title={_("Timer status unavailable")}>
                 {config.timer_error}
               </Alert>
             )}
             {config && config.timer_active !== null && config.timer_active !== config.enabled && (
-              <Alert isInline variant="warning" title="Timer and saved settings differ">
-                Save the schedule to apply these settings to the timer.
+              <Alert isInline variant="warning" title={_("Timer and saved settings differ")}>
+                {_("Save the schedule to apply these settings to the timer.")}
               </Alert>
             )}
             {currentRun && (
-              <Alert isInline variant="info" title={currentRun.state === "deactivating" ? "Scheduled upgrade is stopping" : "Scheduled upgrade is running"}>
-                {currentRun.started_at && <>Started <TimeAgo timestamp={currentRun.started_at} />. </>}
-                Package changes and hooks may still be running. Completed history will update after the service exits.
+              <Alert isInline variant="info" title={currentRun.state === "deactivating" ? _("Scheduled upgrade is stopping") : _("Scheduled upgrade is running")}>
+                {currentRun.started_at && <>{_("Started")} <TimeAgo timestamp={currentRun.started_at} />. </>}
+                {_("Package changes and hooks may still be running. Completed history will update after the service exits.")}
               </Alert>
             )}
             {config && (
               <DescriptionList isHorizontal className="pf-v6-u-mt-lg">
                 <DescriptionListGroup>
-                  <DescriptionListTerm>Timer status</DescriptionListTerm>
+                  <DescriptionListTerm>{_("Timer status")}</DescriptionListTerm>
                   <DescriptionListDescription>
                     {config.timer_active === null ? (
-                      <Label color="orange">Unknown</Label>
+                      <Label color="orange">{_("Unknown")}</Label>
                     ) : config.timer_active ? (
                       <Label color="green" icon={<CheckCircleIcon />}>
-                        Active
+                        {_("Active")}
                       </Label>
                     ) : (
                       <Label color="grey" icon={<OutlinedClockIcon />}>
-                        Inactive
+                        {_("Inactive")}
                       </Label>
                     )}
                   </DescriptionListDescription>
                 </DescriptionListGroup>
                 {config.timer_next_run && (
                   <DescriptionListGroup>
-                    <DescriptionListTerm>Next run</DescriptionListTerm>
+                    <DescriptionListTerm>{_("Next run")}</DescriptionListTerm>
                     <DescriptionListDescription><TimeAgo timestamp={config.timer_next_run} /></DescriptionListDescription>
                   </DescriptionListGroup>
                 )}
@@ -481,7 +484,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                     otherwise. */}
                 {config.timer_calendar && (
                   <DescriptionListGroup>
-                    <DescriptionListTerm>Timer calendar</DescriptionListTerm>
+                    <DescriptionListTerm>{_("Timer calendar")}</DescriptionListTerm>
                     <DescriptionListDescription>
                       <code>{config.timer_calendar}</code>
                     </DescriptionListDescription>
@@ -491,42 +494,46 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             )}
 
             <ExpandableSection
-              toggleText={historyExpanded ? "Hide run history" : "Show run history"}
+              toggleText={historyExpanded ? _("Hide run history") : _("Show run history")}
               onToggle={(_event, expanded) => setHistoryExpanded(expanded)}
               isExpanded={historyExpanded}
               className="pf-v6-u-mt-lg"
             >
-              <div ref={historyRegionRef} tabIndex={-1} role="group" aria-label="Run history">
+              <div ref={historyRegionRef} tabIndex={-1} role="group" aria-label={_("Run history")}>
                 {runsError !== null && (
                   <Alert
                     component="h2"
                     variant="warning"
                     isInline
-                    title="Could not read the run history"
+                    title={_("Could not read the run history")}
                     className="pf-v6-u-mt-sm"
                   >
                     {runsError}
                   </Alert>
                 )}
                 {runs.length === 0 && !runsError ? (
-                  <EmptyState headingLevel="h2" icon={ClockIcon} titleText="No scheduled runs yet">
+                  <EmptyState headingLevel="h2" icon={ClockIcon} titleText={_("No scheduled runs yet")}>
                     <EmptyStateBody>
-                      Scheduled upgrade history will appear here once the timer runs.
+                      {_("Scheduled upgrade history will appear here once the timer runs.")}
                     </EmptyStateBody>
                   </EmptyState>
                 ) : runs.length > 0 ? (
-                  <Table aria-label="Scheduled run history" variant="compact">
+                  <Table aria-label={_("Scheduled run history")} variant="compact">
                     <Caption>
-                      <span ref={historyCaptionRef} tabIndex={-1}>Last {runs.length.toLocaleString()} scheduled {runs.length === 1 ? "run" : "runs"}</span>
+                      <span ref={historyCaptionRef} tabIndex={-1}>
+                        {runs.length === 1
+                          ? _("Last {count} scheduled run", { count: runs.length.toLocaleString() })
+                          : _("Last {count} scheduled runs", { count: runs.length.toLocaleString() })}
+                      </span>
                     </Caption>
                     <Thead>
                       <Tr>
-                        <Th screenReaderText="Row details" />
-                        <Th>Timestamp</Th>
-                        <Th>Mode</Th>
-                        <Th>Status</Th>
-                        <Th>Packages</Th>
-                        <Th>Duration</Th>
+                        <Th screenReaderText={_("Row details")} />
+                        <Th>{_("Timestamp")}</Th>
+                        <Th>{_("Mode")}</Th>
+                        <Th>{_("Status")}</Th>
+                        <Th>{_("Packages")}</Th>
+                        <Th>{_("Duration")}</Th>
                       </Tr>
                     </Thead>
                     {runs.map((run, index) => {
@@ -544,15 +551,15 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                               } : undefined}
                             />
                             {/* PF names each expand toggle by "simple-node<rowIndex>", so the timestamp labels it. */}
-                            <Td dataLabel="Timestamp" id={`simple-node${index}`} tabIndex={run.timestamp === focusRun ? -1 : undefined}><TimeAgo timestamp={run.timestamp} /></Td>
-                            <Td dataLabel="Mode">
+                            <Td dataLabel={_("Timestamp")} id={`simple-node${index}`} tabIndex={run.timestamp === focusRun ? -1 : undefined}><TimeAgo timestamp={run.timestamp} /></Td>
+                            <Td dataLabel={_("Mode")}>
                               <Label color={run.mode === "upgrade" ? "blue" : "grey"} isCompact>
                                 {run.mode}
                               </Label>
                             </Td>
-                            <Td dataLabel="Status"><RunStatus run={run} /></Td>
-                            <Td dataLabel="Packages">{runPackages(run)}</Td>
-                            <Td dataLabel="Duration">{formatDuration(run.duration_secs)}</Td>
+                            <Td dataLabel={_("Status")}><RunStatus run={run} /></Td>
+                            <Td dataLabel={_("Packages")}>{runPackages(run)}</Td>
+                            <Td dataLabel={_("Duration")}>{formatDuration(run.duration_secs)}</Td>
                           </Tr>
                           {hasDetails && (
                             <Tr isExpanded={isExpanded}>
@@ -579,12 +586,12 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             isInline
             isPlain
             isLiveRegion
-            title="Discard changes to the schedule?"
+            title={_("Discard changes to the schedule?")}
             actionLinks={
               <>
-                <Button variant="danger" onClick={discardChanges}>Discard changes</Button>
+                <Button variant="danger" onClick={discardChanges}>{_("Discard changes")}</Button>
                 <Button ref={keepEditingRef} variant="link" onClick={() => setConfirmDiscard(false)}>
-                  Keep editing
+                  {_("Keep editing")}
                 </Button>
               </>
             }
@@ -597,10 +604,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               isDisabled={loading || !config || (!hasChanges() && config.timer_active === config.enabled) || saving}
               isLoading={saving}
             >
-              Save
+              {_("Save")}
             </Button>
             <Button variant="link" onClick={requestClose}>
-              Close
+              {_("Close")}
             </Button>
           </>
         )}
