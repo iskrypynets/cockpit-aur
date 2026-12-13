@@ -470,6 +470,8 @@ export const ukModals: Record<string, string> = {
   "Download log": "Завантажити журнал",
   "No output recorded": "Вивід не записано",
   "Jump to latest": "Перейти до кінця",
+  "Full screen": "На весь екран",
+  "Exit full screen": "Вийти з повного екрана",
 
   // NetworkErrorState
   "Can't reach Arch Linux services": "Не вдається зв'язатися зі службами Arch Linux",

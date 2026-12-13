@@ -260,4 +260,20 @@ describe("LogViewer", () => {
       "[ALPM] Downloaded opencv-5.1.0-5-x86_64.pkg.tar.zst.sig",
     ].join("\n"));
   });
+
+  it("limits inline height responsively and toggles full-screen console mode", () => {
+    render(<LogViewer log="line 1\nline 2" aria-label="Console output" />);
+    const inlineLog = screen.getByRole("log", { name: "Console output" });
+    expect(inlineLog.style.maxHeight).toBe("clamp(280px, 42dvh, 480px)");
+
+    const fullScreenBtn = screen.getByRole("button", { name: "Full screen" });
+    expect(fullScreenBtn).toBeInTheDocument();
+
+    fireEvent.click(fullScreenBtn);
+    const exitBtn = screen.getByRole("button", { name: "Exit full screen" });
+    expect(exitBtn).toBeInTheDocument();
+
+    fireEvent.click(exitBtn);
+    expect(screen.queryByRole("button", { name: "Exit full screen" })).not.toBeInTheDocument();
+  });
 });

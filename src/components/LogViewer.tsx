@@ -1,6 +1,13 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, ExpandableSection, Flex, FlexItem, Label, Tooltip } from "@patternfly/react-core";
-import { CheckIcon, CopyIcon, DownloadIcon, ShareAltIcon } from "@patternfly/react-icons";
+import {
+  CheckIcon,
+  CompressIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExpandIcon,
+  ShareAltIcon,
+} from "@patternfly/react-icons";
 import { LOG_CONTAINER_HEIGHT } from "../constants";
 import { _ } from "../i18n";
 
@@ -9,6 +16,7 @@ interface LogViewerProps {
   placeholder?: string;
   className?: string;
   showLineNumbers?: boolean;
+  maxHeight?: string;
   "aria-label"?: string;
 }
 
@@ -341,12 +349,19 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   placeholder,
   className,
   showLineNumbers = false,
+  maxHeight = LOG_CONTAINER_HEIGHT,
   "aria-label": ariaLabel = _("Output"),
 }) => {
-  const ref = useRef<HTMLDivElement>(null);
+  const inlineRef = useRef<HTMLDivElement>(null);
+  const fullscreenRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogTitleId = useId();
   const followingRef = useRef(true);
   const [following, setFollowing] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const activeLogEl = () => (isFullscreen ? fullscreenRef.current : inlineRef.current);
 
   const setFollow = (value: boolean) => {
     followingRef.current = value;
@@ -354,20 +369,43 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   };
 
   useLayoutEffect(() => {
-    if (ref.current && followingRef.current) {
-      ref.current.scrollTop = ref.current.scrollHeight;
+    const el = isFullscreen ? fullscreenRef.current : inlineRef.current;
+    if (el && followingRef.current) {
+      el.scrollTop = el.scrollHeight;
     }
-  }, [log]);
+  }, [log, isFullscreen]);
 
-  const handleScroll = () => {
-    const el = ref.current;
-    if (!el) return;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isFullscreen) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === "function") {
+          dialog.showModal();
+        } else {
+          dialog.setAttribute("open", "");
+        }
+      }
+      if (fullscreenRef.current && followingRef.current) {
+        fullscreenRef.current.scrollTop = fullscreenRef.current.scrollHeight;
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === "function") {
+        dialog.close();
+      } else {
+        dialog.removeAttribute("open");
+      }
+    }
+  }, [isFullscreen]);
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const el = event.currentTarget;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_THRESHOLD_PX;
     if (atBottom !== followingRef.current) setFollow(atBottom);
   };
 
   const jumpToLatest = () => {
-    const el = ref.current;
+    const el = activeLogEl();
     if (!el) return;
     el.scrollTop = el.scrollHeight;
     setFollow(true);
@@ -511,8 +549,15 @@ export const LogViewer: React.FC<LogViewerProps> = ({
 
   const lineCount = lines ? (lines[lines.length - 1] === "" ? lines.length - 1 : lines.length) : 0;
 
-  return (
-    <div className={className} style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+  const renderTerminalPane = (fullscreen: boolean) => (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        width: "100%",
+        ...(fullscreen ? { flex: 1, minHeight: 0, height: "100%" } : {}),
+      }}
+    >
       {/* Terminal Toolbar */}
       <div
         style={{
@@ -529,24 +574,47 @@ export const LogViewer: React.FC<LogViewerProps> = ({
           border: "1px solid var(--pf-t--global--border--color--default, #374151)",
           borderBottom: "none",
           fontSize: "0.75rem",
+          flexShrink: 0,
         }}
       >
         <Flex alignItems={{ default: "alignItemsCenter" }} spaceItems={{ default: "spaceItemsSm" }}>
           <FlexItem>
-            <span style={{ fontWeight: 600, color: "var(--pf-t--global--text--color--regular)" }}>
-              {ariaLabel}
-            </span>
+            {fullscreen ? (
+              <h1
+                id={dialogTitleId}
+                style={{
+                  margin: 0,
+                  fontSize: "0.8125rem",
+                  fontWeight: 600,
+                  color: "var(--pf-t--global--text--color--regular, #f1f5f9)",
+                }}
+              >
+                {ariaLabel}
+              </h1>
+            ) : (
+              <span style={{ fontWeight: 600, color: "var(--pf-t--global--text--color--regular)" }}>
+                {ariaLabel}
+              </span>
+            )}
           </FlexItem>
           {lineCount > 0 && (
             <FlexItem>
-              <Badge isRead>{lineCount === 1 ? _("{count} line", { count: lineCount }) : _("{count} lines", { count: lineCount })}</Badge>
+              <Badge isRead>
+                {lineCount === 1
+                  ? _("{count} line", { count: lineCount })
+                  : _("{count} lines", { count: lineCount })}
+              </Badge>
             </FlexItem>
           )}
           <FlexItem>
             {following ? (
-              <Label color="green" isCompact>{_("Live")}</Label>
+              <Label color="green" isCompact>
+                {_("Live")}
+              </Label>
             ) : (
-              <Label color="orange" isCompact>{_("Paused")}</Label>
+              <Label color="orange" isCompact>
+                {_("Paused")}
+              </Label>
             )}
           </FlexItem>
         </Flex>
@@ -598,21 +666,38 @@ export const LogViewer: React.FC<LogViewerProps> = ({
               </Tooltip>
             </>
           ) : null}
+          <Tooltip content={fullscreen ? _("Exit full screen") : _("Full screen")}>
+            <Button
+              variant="plain"
+              size="sm"
+              aria-label={fullscreen ? _("Exit full screen") : _("Full screen")}
+              onClick={() => setIsFullscreen(!fullscreen)}
+              style={{ minHeight: "36px", padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
+            >
+              {fullscreen ? <CompressIcon /> : <ExpandIcon />}
+              <span style={{ marginLeft: "0.35rem" }}>
+                {fullscreen ? _("Exit full screen") : _("Full screen")}
+              </span>
+            </Button>
+          </Tooltip>
         </Flex>
       </div>
 
       {/* Terminal Log Box */}
       <div
-        ref={ref}
+        ref={fullscreen ? fullscreenRef : inlineRef}
         style={{
-          maxHeight: LOG_CONTAINER_HEIGHT,
+          ...(fullscreen
+            ? { flex: 1, minHeight: 0 }
+            : { maxHeight }),
           overflow: "auto",
           background: "#0d1117",
           border: "1px solid var(--pf-t--global--border--color--default, #374151)",
           borderBottomLeftRadius: "6px",
           borderBottomRightRadius: "6px",
           padding: "0.75rem 1rem",
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+          fontFamily:
+            'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
           fontSize: "0.8125rem",
           lineHeight: 1.5,
           position: "relative",
@@ -655,6 +740,20 @@ export const LogViewer: React.FC<LogViewerProps> = ({
           </div>
         )}
       </div>
+    </div>
+  );
+
+  return (
+    <div className={className} style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+      {renderTerminalPane(false)}
+      <dialog
+        ref={dialogRef}
+        className="cockpit-aur-log-dialog"
+        aria-labelledby={dialogTitleId}
+        onClose={() => setIsFullscreen(false)}
+      >
+        {isFullscreen ? renderTerminalPane(true) : null}
+      </dialog>
     </div>
   );
 };
