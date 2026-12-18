@@ -689,8 +689,9 @@ export const LogViewer: React.FC<LogViewerProps> = ({
         style={{
           ...(fullscreen
             ? { flex: 1, minHeight: 0 }
-            : { maxHeight }),
+            : { height: maxHeight, maxHeight }),
           overflow: "auto",
+          overscrollBehavior: "contain",
           background: "#0d1117",
           border: "1px solid var(--pf-t--global--border--color--default, #374151)",
           borderBottomLeftRadius: "6px",

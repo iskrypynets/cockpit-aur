@@ -16,7 +16,8 @@ export const MAX_LOG_SIZE_BYTES = 100000;
 
 export const LOG_FLUSH_MS = 100;
 
-export const LOG_CONTAINER_HEIGHT = "clamp(280px, 42dvh, 480px)";
+export const LOG_CONTAINER_HEIGHT =
+  "clamp(320px, calc(100dvh - var(--cockpit-aur-log-offset, 22rem)), 800px)";
 
 export const NEWS_LOOKBACK_DAYS = 30;
 

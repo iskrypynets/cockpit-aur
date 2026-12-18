@@ -78,10 +78,25 @@ jobs:
           cat sha256sums.txt >> release_notes.md
           echo '```' >> release_notes.md
 
+      - name: Cache GitHub CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/gh
+          key: ${{ runner.os }}-gh-cli
+
       - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          if ! command -v gh >/dev/null 2>&1; then
+            mkdir -p "$HOME/.local/bin"
+            GH_VERSION=$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')
+            curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" -o /tmp/gh.tar.gz
+            tar -xzf /tmp/gh.tar.gz -C /tmp
+            mv "/tmp/gh_${GH_VERSION}_linux_amd64/bin/gh" "$HOME/.local/bin/gh"
+            rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_VERSION}_linux_amd64"
+          fi
           gh release create "${{ steps.notes.outputs.tag_name }}" \
             --title "cockpit-aur ${{ steps.notes.outputs.tag_name }}" \
             --notes-file release_notes.md \

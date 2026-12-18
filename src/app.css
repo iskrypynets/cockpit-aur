@@ -28,6 +28,11 @@
   text-align: left;
 }
 
+/* Account for extra modal header/footer chrome when LogViewer is rendered inside a PatternFly modal */
+.pf-v6-c-modal-box {
+  --cockpit-aur-log-offset: 26rem;
+}
+
 /* Prevent scroll chaining behind native modal dialogs (e.g. full-screen LogViewer) */
 dialog.cockpit-aur-log-dialog:modal {
   overscroll-behavior: contain;

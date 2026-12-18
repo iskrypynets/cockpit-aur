@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""
+Idempotently installs Cockpit Overview on-open MOTD runner (motd-refresh.js)
+and Terminal enhancements into /usr/share/cockpit/systemd/.
+Invoked by deploy.sh and by /etc/pacman.d/hooks/90-cockpit-aur-pages.hook
+after cockpit package upgrades.
+"""
+
+from pathlib import Path
+import shutil
+
+SYSTEMD_DIR = Path("/usr/share/cockpit/systemd")
+STORE_DIR = Path("/opt/arch-motd")
+SCRIPT_TAG = '  <script type="text/javascript" src="motd-refresh.js"></script>\n'
+
+
+def main() -> None:
+    if not SYSTEMD_DIR.is_dir():
+        return
+
+    term_orig = SYSTEMD_DIR / "terminal.css.gz.orig"
+    if term_orig.is_file():
+        shutil.copyfile(term_orig, SYSTEMD_DIR / "terminal.css.gz")
+        (SYSTEMD_DIR / "terminal.css.gz").chmod(0o644)
+
+    term_src = STORE_DIR / "terminal.html"
+    if term_src.is_file():
+        term_dst = SYSTEMD_DIR / "terminal.html"
+        tmp_term = SYSTEMD_DIR / ".terminal.html.tmp"
+        shutil.copyfile(term_src, tmp_term)
+        tmp_term.chmod(0o644)
+        tmp_term.replace(term_dst)
+
+    motd_js_src = STORE_DIR / "motd-refresh.js"
+    if motd_js_src.is_file():
+        js_dst = SYSTEMD_DIR / "motd-refresh.js"
+        tmp_js = SYSTEMD_DIR / ".motd-refresh.js.tmp"
+        shutil.copyfile(motd_js_src, tmp_js)
+        tmp_js.chmod(0o644)
+        tmp_js.replace(js_dst)
+
+        idx = SYSTEMD_DIR / "index.html"
+        if idx.is_file():
+            html = idx.read_text(encoding="utf-8")
+            if 'src="motd-refresh.js"' not in html and "</head>" in html:
+                patched = html.replace("</head>", f"{SCRIPT_TAG}</head>", 1)
+                tmp_idx = SYSTEMD_DIR / ".index.html.tmp"
+                tmp_idx.write_text(patched, encoding="utf-8")
+                tmp_idx.chmod(0o644)
+                tmp_idx.replace(idx)
+
+
+if __name__ == "__main__":
+    main()

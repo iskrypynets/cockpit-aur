@@ -365,6 +365,7 @@ def main():
             out_dir / "cockpit-aur-backend",
             out_dir / f"cockpit-aur-{version}-x86_64.tar.xz",
             out_dir / "sha256sums.txt",
+            *sorted(out_dir.glob(f"cockpit-aur-{version}-*.pkg.tar.zst")),
         ]
         assets = [a for a in assets if a.is_file()]
         print(f"Skipping build. Found {len(assets)} existing assets in {out_dir}.")

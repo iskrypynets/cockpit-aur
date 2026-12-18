@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.6] - 2026-12-18
+
+### Added
+- **Full-screen update console & full-viewport vertical sizing** (`src/components/LogViewer.tsx`, `src/constants.ts`, `src/app.css`, `src/i18n/locales/ukModals.ts`):
+  - Added a *Full screen* / *Exit full screen* toggle on `LogViewer` using a native modal `<dialog>` with scroll-chaining containment and Ukrainian localization.
+  - Opened the inline console immediately at full available vertical viewport height (`clamp(320px, calc(100dvh - var(--cockpit-aur-log-offset, 22rem)), 800px)`, with `--cockpit-aur-log-offset: 26rem` inside PatternFly modals) instead of dynamically growing line-by-line, while capping height at `800px` on large monitors.
+- **On-demand Cockpit Overview MOTD shell script runner** (`tools/motd-refresh.js`, `tools/generate_motd.sh`, `tools/restore-cockpit-pages`, `deploy.sh`, `tools/verify_deploy.py`):
+  - Automatically runs executable MOTD shell scripts (`/opt/arch-motd/*.sh` and `/etc/update-motd.d/*`) every time Cockpit's Overview page is opened or navigated back to, keeping `overview.js.gz` completely pristine.
+  - Added `--stdout` support and atomic file writes in `generate_motd.sh` so live kernel, uptime, memory, and load metrics update seamlessly in both Administrative and Limited access sessions.
+  - Added a `pacman` `PostTransaction` hook (`/etc/pacman.d/hooks/90-cockpit-aur-pages.hook`) to preserve Overview and Terminal page enhancements across `cockpit` package upgrades.
+
+### Fixed
+- **GitHub Actions release CLI availability** (`.github/workflows/release.yml`):
+  - Bootstrapped and cached the `gh` CLI binary in the release workflow when absent on the runner.
+
 ## [0.6.5] - 2026-12-08
 
 ### Fixed

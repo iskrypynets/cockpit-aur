@@ -261,10 +261,12 @@ describe("LogViewer", () => {
     ].join("\n"));
   });
 
-  it("limits inline height responsively and toggles full-screen console mode", () => {
+  it("opens inline console at fixed full-viewport height with large-monitor cap and toggles full-screen mode", () => {
     render(<LogViewer log="line 1\nline 2" aria-label="Console output" />);
     const inlineLog = screen.getByRole("log", { name: "Console output" });
-    expect(inlineLog.style.maxHeight).toBe("clamp(280px, 42dvh, 480px)");
+    const expectedHeight = "clamp(320px, calc(100dvh - var(--cockpit-aur-log-offset, 22rem)), 800px)";
+    expect(inlineLog.style.height).toBe(expectedHeight);
+    expect(inlineLog.style.maxHeight).toBe(expectedHeight);
 
     const fullScreenBtn = screen.getByRole("button", { name: "Full screen" });
     expect(fullScreenBtn).toBeInTheDocument();

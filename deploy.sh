@@ -206,16 +206,7 @@ deploy_local() {
     # Install package cleanly via pacman
     sudo pacman -U --noconfirm "$PKG_FILE"
 
-    # Install unified terminal enhancements (Copy, Settings toggle, 1000 lines scrollback)
-    if [ -f "tools/terminal.html" ]; then
-        if [ -f "/usr/share/cockpit/systemd/terminal.css.gz.orig" ]; then
-            sudo cp -f "/usr/share/cockpit/systemd/terminal.css.gz.orig" "/usr/share/cockpit/systemd/terminal.css.gz"
-        fi
-        sudo cp -f tools/terminal.html /usr/share/cockpit/systemd/terminal.html
-        sudo chmod 644 /usr/share/cockpit/systemd/terminal.html
-    fi
-
-    # Ensure Cockpit systemd core files are in pristine official state
+    # Ensure Cockpit systemd core files are in pristine official state before applying page hooks
     if [ -f "/usr/share/cockpit/systemd/overview.js.gz.orig" ]; then
         sudo cp -f "/usr/share/cockpit/systemd/overview.js.gz.orig" "/usr/share/cockpit/systemd/overview.js.gz"
         sudo rm -f "/usr/share/cockpit/systemd/overview.js.gz.orig"
@@ -230,12 +221,38 @@ deploy_local() {
         sudo chmod 644 /usr/share/cockpit/systemd/overview.js.gz /usr/share/cockpit/systemd/index.html /usr/share/cockpit/systemd/manifest.json /usr/share/cockpit/branding/arch/branding.css 2>/dev/null || true
     fi
 
-    # Install clean plain-text MOTD generator
+    # Install MOTD shell script, on-open Overview runner, Terminal enhancements, and pacman upgrade hook
+    sudo mkdir -p /opt/arch-motd /etc/pacman.d/hooks
     if [ -f "tools/generate_motd.sh" ]; then
-        sudo mkdir -p /opt/arch-motd
         sudo cp -f tools/generate_motd.sh /opt/arch-motd/generate_motd.sh
-        sudo chmod +x /opt/arch-motd/generate_motd.sh
+        sudo chmod 755 /opt/arch-motd/generate_motd.sh
         sudo /opt/arch-motd/generate_motd.sh
+    fi
+    if [ -f "tools/terminal.html" ]; then
+        sudo cp -f tools/terminal.html /opt/arch-motd/terminal.html
+        sudo chmod 644 /opt/arch-motd/terminal.html
+    fi
+    if [ -f "tools/motd-refresh.js" ]; then
+        sudo cp -f tools/motd-refresh.js /opt/arch-motd/motd-refresh.js
+        sudo chmod 644 /opt/arch-motd/motd-refresh.js
+    fi
+    if [ -f "tools/restore-cockpit-pages" ]; then
+        sudo cp -f tools/restore-cockpit-pages /opt/arch-motd/restore-cockpit-pages
+        sudo chmod 755 /opt/arch-motd/restore-cockpit-pages
+        sudo /opt/arch-motd/restore-cockpit-pages
+        sudo tee /etc/pacman.d/hooks/90-cockpit-aur-pages.hook >/dev/null <<'HOOK'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = cockpit
+
+[Action]
+Description = Restoring Cockpit Overview MOTD runner and Terminal enhancements...
+When = PostTransaction
+Exec = /opt/arch-motd/restore-cockpit-pages
+HOOK
+        sudo chmod 644 /etc/pacman.d/hooks/90-cockpit-aur-pages.hook
     fi
 
     # Do NOT restart cockpit.service/cockpit.socket: that kills every live
@@ -252,26 +269,18 @@ deploy_plex() {
     wait_for_safe_deploy "remote"
 
     echo -e "\n\033[1;34m[2/3] Installing package on REMOTE host (plex: $REMOTE_PLEX)...\033[0m"
-    # Transfer package, terminal.html, and generate_motd.sh to /tmp
-    echo "Transferring $PKG_FILE, terminal.html, and generate_motd.sh to $REMOTE_PLEX:/tmp/..."
-    scp -o BatchMode=yes "$PKG_FILE" tools/terminal.html tools/generate_motd.sh "${REMOTE_PLEX}:/tmp/"
+    # Transfer package and Cockpit page enhancement assets to /tmp
+    echo "Transferring $PKG_FILE, terminal.html, generate_motd.sh, motd-refresh.js, and restore-cockpit-pages to $REMOTE_PLEX:/tmp/..."
+    scp -o BatchMode=yes "$PKG_FILE" tools/terminal.html tools/generate_motd.sh tools/motd-refresh.js tools/restore-cockpit-pages "${REMOTE_PLEX}:/tmp/"
 
-    # Install on remote, remove user overrides, restore pristine core, install terminal & motd generator, restart service
+    # Install on remote, remove user overrides, restore pristine core, install terminal & motd runner
     echo "Installing package on remote via pacman -U and configuring enhancements..."
     ssh -o BatchMode=yes "$REMOTE_PLEX" bash -s <<EOF
 set -e
 rm -rf "\$HOME/.local/share/cockpit/aur"
 sudo pacman -U --noconfirm "/tmp/${PKG_FILE}"
 rm -f "/tmp/${PKG_FILE}"
-if [ -f "/tmp/terminal.html" ]; then
-    if [ -f "/usr/share/cockpit/systemd/terminal.css.gz.orig" ]; then
-        sudo cp -f "/usr/share/cockpit/systemd/terminal.css.gz.orig" "/usr/share/cockpit/systemd/terminal.css.gz"
-    fi
-    sudo cp -f /tmp/terminal.html /usr/share/cockpit/systemd/terminal.html
-    sudo chmod 644 /usr/share/cockpit/systemd/terminal.html
-    rm -f /tmp/terminal.html
-fi
-# Restore pristine Cockpit core files on remote
+# Restore pristine Cockpit core files on remote before applying page hooks
 if [ -f "/usr/share/cockpit/systemd/overview.js.gz.orig" ]; then
     sudo cp -f "/usr/share/cockpit/systemd/overview.js.gz.orig" "/usr/share/cockpit/systemd/overview.js.gz"
     sudo rm -f "/usr/share/cockpit/systemd/overview.js.gz.orig"
@@ -284,12 +293,41 @@ if [ -n "\$cockpit_pkg" ] && [ -f "\$cockpit_pkg" ]; then
     tar -xOf "\$cockpit_pkg" usr/share/cockpit/branding/arch/branding.css 2>/dev/null | sudo tee /usr/share/cockpit/branding/arch/branding.css >/dev/null || true
     sudo chmod 644 /usr/share/cockpit/systemd/overview.js.gz /usr/share/cockpit/systemd/index.html /usr/share/cockpit/systemd/manifest.json /usr/share/cockpit/branding/arch/branding.css 2>/dev/null || true
 fi
+sudo mkdir -p /opt/arch-motd /etc/pacman.d/hooks
 if [ -f "/tmp/generate_motd.sh" ]; then
-    sudo mkdir -p /opt/arch-motd
     sudo cp -f /tmp/generate_motd.sh /opt/arch-motd/generate_motd.sh
-    sudo chmod +x /opt/arch-motd/generate_motd.sh
+    sudo chmod 755 /opt/arch-motd/generate_motd.sh
     sudo /opt/arch-motd/generate_motd.sh
     rm -f /tmp/generate_motd.sh
+fi
+if [ -f "/tmp/terminal.html" ]; then
+    sudo cp -f /tmp/terminal.html /opt/arch-motd/terminal.html
+    sudo chmod 644 /opt/arch-motd/terminal.html
+    rm -f /tmp/terminal.html
+fi
+if [ -f "/tmp/motd-refresh.js" ]; then
+    sudo cp -f /tmp/motd-refresh.js /opt/arch-motd/motd-refresh.js
+    sudo chmod 644 /opt/arch-motd/motd-refresh.js
+    rm -f /tmp/motd-refresh.js
+fi
+if [ -f "/tmp/restore-cockpit-pages" ]; then
+    sudo cp -f /tmp/restore-cockpit-pages /opt/arch-motd/restore-cockpit-pages
+    sudo chmod 755 /opt/arch-motd/restore-cockpit-pages
+    sudo /opt/arch-motd/restore-cockpit-pages
+    rm -f /tmp/restore-cockpit-pages
+    sudo tee /etc/pacman.d/hooks/90-cockpit-aur-pages.hook >/dev/null <<'HOOK'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = cockpit
+
+[Action]
+Description = Restoring Cockpit Overview MOTD runner and Terminal enhancements...
+When = PostTransaction
+Exec = /opt/arch-motd/restore-cockpit-pages
+HOOK
+    sudo chmod 644 /etc/pacman.d/hooks/90-cockpit-aur-pages.hook
 fi
 EOF
 

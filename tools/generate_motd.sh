@@ -24,7 +24,7 @@ if [ -z "$SYSTEM_STATUS" ]; then
   SYSTEM_STATUS="unknown"
 fi
 
-SERVICES_RUNNING=$(systemctl | grep -c running || echo 0)
+SERVICES_RUNNING=$(systemctl --no-legend 2>/dev/null | grep -c ' running ' || true)
 FAILED_SERVICES=$(systemctl --failed --no-legend 2>/dev/null | wc -l)
 NET_INTERFACES=($(ip -o link show 2>/dev/null | awk '/state UP/ && !/veth[0-9]/' | sed "s|:||g" | awk '{print $2}'))
 IP_ADDRESSES=()
@@ -64,8 +64,8 @@ LOAD15=$(cat /proc/loadavg | awk '{print $3}')
 
 USERS_COUNT=$(users 2>/dev/null | wc -w || echo 0)
 
-# Write clean plain-text motd without ANSI codes
-cat <<EOF > "$motd"
+# Format clean plain-text motd without ANSI codes
+OUTPUT=$(cat <<EOF
 
        . 
       /#\\                    _      _ _
@@ -93,3 +93,17 @@ cat <<EOF > "$motd"
    SYSTEM TIME : $LOCAL_TIME $TIME_ZONE
 --------------------------------------------------------------------
 EOF
+)
+
+if [ "${1:-}" = "--stdout" ]; then
+  printf '%s\n' "$OUTPUT"
+  exit 0
+fi
+
+if tmp=$(mktemp "${motd}.tmp.XXXXXX" 2>/dev/null); then
+  chmod 0644 "$tmp"
+  printf '%s\n' "$OUTPUT" > "$tmp"
+  mv -f "$tmp" "$motd"
+else
+  printf '%s\n' "$OUTPUT" > "$motd"
+fi

@@ -220,16 +220,21 @@ def verify(target_name: str, remote: str | None, expected_ver: str) -> bool:
     status_ok = code == 0 and "status" in stdout
     check("Backend aur-operation-status reports valid status JSON", status_ok)
 
-    # 16. Check system MOTD generator and pristine Cockpit systemd core
+    # 16. Check on-open Overview MOTD runner, MOTD shell script, and pristine Cockpit systemd core
     code, stdout, stderr = run_target_cmd(
         "test -x /opt/arch-motd/generate_motd.sh && "
+        "/opt/arch-motd/generate_motd.sh --stdout | grep -q 'KERNEL :' && "
         "test -s /etc/motd && "
         "! grep -q $'\\033' /etc/motd && "
+        "test -s /usr/share/cockpit/systemd/motd-refresh.js && "
+        "grep -q 'src=\"motd-refresh.js\"' /usr/share/cockpit/systemd/index.html && "
+        "test -x /opt/arch-motd/restore-cockpit-pages && "
+        "test -f /etc/pacman.d/hooks/90-cockpit-aur-pages.hook && "
         "test ! -f /usr/share/cockpit/systemd/overview.js.gz.orig && "
         "python3 -c 'import gzip; c = gzip.open(\"/usr/share/cockpit/systemd/overview.js.gz\", \"rt\", errors=\"ignore\").read(); assert \"title:de.default.createElement(\\\"pre\\\",{id:\\\"motd\\\"},e)\" in c'",
         remote,
     )
-    check("Clean plain-text MOTD & pristine Cockpit systemd core", code == 0)
+    check("On-open Overview MOTD runner & pristine Cockpit systemd core", code == 0)
 
     # Summary
     print("-" * 60)
