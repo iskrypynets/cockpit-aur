@@ -79,7 +79,7 @@ jobs:
           echo '```' >> release_notes.md
 
       - name: Cache GitHub CLI
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/bin/gh
           key: ${{ runner.os }}-gh-cli
