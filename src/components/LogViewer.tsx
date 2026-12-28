@@ -360,6 +360,8 @@ export const LogViewer: React.FC<LogViewerProps> = ({
   const [following, setFollowing] = useState(true);
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const useDynamicHeight = maxHeight === LOG_CONTAINER_HEIGHT;
+  const [measuredHeight, setMeasuredHeight] = useState<string | null>(null);
 
   const activeLogEl = () => (isFullscreen ? fullscreenRef.current : inlineRef.current);
 
@@ -374,6 +376,64 @@ export const LogViewer: React.FC<LogViewerProps> = ({
       el.scrollTop = el.scrollHeight;
     }
   }, [log, isFullscreen]);
+
+  useLayoutEffect(() => {
+    if (isFullscreen || !useDynamicHeight) {
+      setMeasuredHeight(null);
+      return;
+    }
+
+    let lastTop = -1;
+    let lastViewport = -1;
+
+    const updateHeight = () => {
+      const el = inlineRef.current;
+      if (!el) return;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      if (viewportHeight <= 0) return;
+
+      const rect = el.getBoundingClientRect();
+      // Skip unlaid-out elements (e.g. hidden tabs or jsdom) or scrolled-above elements
+      if ((rect.top === 0 && rect.width === 0) || rect.top < 0) return;
+      if (rect.top === lastTop && viewportHeight === lastViewport) return;
+      lastTop = rect.top;
+      lastViewport = viewportHeight;
+
+      let bottomReserve = 8;
+      let node: HTMLElement | null = el.parentElement;
+      while (node && node !== document.body) {
+        const cs = window.getComputedStyle(node);
+        bottomReserve +=
+          (parseFloat(cs.paddingBottom) || 0) +
+          (parseFloat(cs.borderBottomWidth) || 0) +
+          (parseFloat(cs.marginBottom) || 0);
+        if (node.classList.contains("pf-v6-c-modal-box__body") && node.nextElementSibling) {
+          bottomReserve += node.nextElementSibling.getBoundingClientRect().height;
+        }
+        node = node.parentElement;
+      }
+
+      const available = Math.floor(viewportHeight - rect.top - bottomReserve);
+      if (available > 0) {
+        const clamped = Math.min(800, Math.max(200, available));
+        setMeasuredHeight(`${clamped}px`);
+      }
+    };
+
+    updateHeight();
+
+    window.addEventListener("resize", updateHeight);
+    window.visualViewport?.addEventListener("resize", updateHeight);
+    const parent = inlineRef.current?.parentElement?.parentElement ?? inlineRef.current?.parentElement;
+    const ro = typeof ResizeObserver !== "undefined" && parent ? new ResizeObserver(updateHeight) : null;
+    if (ro && parent) ro.observe(parent);
+
+    return () => {
+      window.removeEventListener("resize", updateHeight);
+      window.visualViewport?.removeEventListener("resize", updateHeight);
+      ro?.disconnect();
+    };
+  }, [isFullscreen, useDynamicHeight]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -689,7 +749,7 @@ export const LogViewer: React.FC<LogViewerProps> = ({
         style={{
           ...(fullscreen
             ? { flex: 1, minHeight: 0 }
-            : { height: maxHeight, maxHeight }),
+            : { height: measuredHeight ?? maxHeight, maxHeight: measuredHeight ?? maxHeight }),
           overflow: "auto",
           overscrollBehavior: "contain",
           background: "#0d1117",

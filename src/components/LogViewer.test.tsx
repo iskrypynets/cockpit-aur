@@ -278,4 +278,32 @@ describe("LogViewer", () => {
     fireEvent.click(exitBtn);
     expect(screen.queryByRole("button", { name: "Exit full screen" })).not.toBeInTheDocument();
   });
+
+  it("measures remaining viewport height dynamically from element position", () => {
+    const originalInnerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute("role") === "log") {
+        return { top: 480, left: 0, right: 800, bottom: 800, width: 800, height: 320, x: 0, y: 480, toJSON: () => ({}) } as DOMRect;
+      }
+      return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+
+    try {
+      render(<LogViewer log="line 1\nline 2" aria-label="Dynamic height log" />);
+      const inlineLog = screen.getByRole("log", { name: "Dynamic height log" });
+      // 900 - 480 - 8 (breathing room) = 412px
+      expect(inlineLog.style.height).toBe("412px");
+      expect(inlineLog.style.maxHeight).toBe("412px");
+
+      // Shrink viewport: should recalculate and clamp to min 200px when very tight
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: 600 });
+      fireEvent(window, new Event("resize"));
+      expect(inlineLog.style.height).toBe("200px");
+      expect(inlineLog.style.maxHeight).toBe("200px");
+    } finally {
+      rectSpy.mockRestore();
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: originalInnerHeight });
+    }
+  });
 });

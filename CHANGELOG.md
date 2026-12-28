@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.7] - 2026-12-28
+
+### Fixed
+- **Dynamic inline console height calculation** (`src/components/LogViewer.tsx`):
+  - Replaced the hardcoded `22rem` viewport offset subtraction with live measurement from the log box's actual viewport position (`getBoundingClientRect().top`) and container bottom padding/borders (plus modal footer height inside PatternFly modals).
+  - Lowered the minimum clamp from `320px` to `200px` (keeping the `800px` cap) and recalculated height on viewport resize and ancestor layout changes via `ResizeObserver`, preventing the console from overflowing below the viewport on tabs with taller headers/controls.
+
 ## [0.6.6] - 2026-12-18
 
 ### Added
